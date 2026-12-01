@@ -95,6 +95,19 @@
               - wwid: 3600lsrtest0000000000000000000002
                 alias: lsr_test_alias
 
+        - name: Reject a non-positive multipath_wait_timeout
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_wait_timeout must be a positive integer
+            multipath_wait_timeout: 0
+
+        - name: Reject a path in multipath_wait_for_devices
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_wait_for_devices entries must be
+            multipath_wait_for_devices:
+              - /dev/mapper/appdata
+
       always:
         - name: Clean up
           include_tasks: tasks/cleanup.yml

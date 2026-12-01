@@ -207,6 +207,25 @@ argument_specs:
           multipath. V(always) rebuilds it on every configuration change,
           and V(never) does not rebuild it.
           The initramfs is not rebuilt on ostree systems.
+
+      multipath_wait_for_devices:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          Names of multipath devices in C(/dev/mapper), for example aliases
+          set with O(multipath_multipaths), that must exist before the role
+          returns. The role fails if a device does not appear within
+          O(multipath_wait_timeout) seconds. Use this when a role that runs
+          next, such as C(storage), uses the devices. Not checked in check
+          mode.
+
+      multipath_wait_timeout:
+        type: int
+        default: 60
+        description: >-
+          How long to wait for each device in O(multipath_wait_for_devices),
+          in seconds.
     examples: |
       - name: Name a SAN LUN and create a volume group on it
         hosts: all
@@ -225,6 +244,8 @@ argument_specs:
               multipath_multipaths:
                 - wwid: 3600a098038303053453f463045727a53
                   alias: appdata
+              multipath_wait_for_devices:
+                - appdata
 
           - name: Create a volume group on the multipath device
             ansible.builtin.include_role:

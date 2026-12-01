@@ -665,6 +665,7 @@ tr .ansibleOptionLink {
 <li class="toctree-l3"><a class="reference internal" href="#attributes">Attributes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#notes">Notes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#examples">Examples</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#return-variables">Return Variables</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#authors">Authors</a></li>
 </ul>
 </li>
@@ -709,7 +710,8 @@ tr .ansibleOptionLink {
 <li><p><a class="reference internal" href="#attributes" id="id4">Attributes</a></p></li>
 <li><p><a class="reference internal" href="#notes" id="id5">Notes</a></p></li>
 <li><p><a class="reference internal" href="#examples" id="id6">Examples</a></p></li>
-<li><p><a class="reference internal" href="#authors" id="id7">Authors</a></p></li>
+<li><p><a class="reference internal" href="#return-variables" id="id7">Return Variables</a></p></li>
+<li><p><a class="reference internal" href="#authors" id="id8">Authors</a></p></li>
 </ul>
 </li>
 </ul>
@@ -946,6 +948,22 @@ tr .ansibleOptionLink {
 </ul>
 </div></td>
 </tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_wait_for_devices"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-wait-for-devices"><strong>multipath_wait_for_devices</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_wait_for_devices" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Names of multipath devices in <code class="docutils literal notranslate"><span class="pre">/dev/mapper</span></code>, for example aliases set with <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths"><span class="std std-ref"><span class="pre">multipath_multipaths</span></span></a></strong></code>, that must exist before the role returns. The role fails if a device does not appear within <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-wait-timeout"><span class="std std-ref"><span class="pre">multipath_wait_timeout</span></span></a></strong></code> seconds. Use this when a role that runs next, such as <code class="docutils literal notranslate"><span class="pre">storage</span></code>, uses the devices. Not checked in check mode.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_wait_timeout"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-wait-timeout"><strong>multipath_wait_timeout</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_wait_timeout" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">integer</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>How long to wait for each device in <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-wait-for-devices"><span class="std std-ref"><span class="pre">multipath_wait_for_devices</span></span></a></strong></code>, in seconds.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">60</span></code></p>
+</div></td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -1018,6 +1036,8 @@ tr .ansibleOptionLink {
 <span class="w">        </span><span class="nt">multipath_multipaths</span><span class="p">:</span>
 <span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">wwid</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3600a098038303053453f463045727a53</span>
 <span class="w">            </span><span class="nt">alias</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">appdata</span>
+<span class="w">        </span><span class="nt">multipath_wait_for_devices</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">appdata</span>
 
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Create a volume group on the multipath device</span>
 <span class="w">      </span><span class="nt">ansible.builtin.include_role</span><span class="p">:</span>
@@ -1033,8 +1053,31 @@ tr .ansibleOptionLink {
 </pre></div>
 </div>
 </section>
+<section id="return-variables">
+<h3><a class="toc-backref" href="#id7" role="doc-backlink">Return Variables</a><a class="headerlink" href="#return-variables" title="Link to this heading"></a></h3>
+<p>The following variables are set by this role:</p>
+<table class="longtable ansible-option-table docutils align-default" style="width: 100%">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="return-multipath_maps"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-return-main-multipath-maps"><strong>multipath_maps</strong></p>
+<a class="ansibleOptionLink" href="#return-multipath_maps" title="Permalink to this return value"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>The multipath devices that exist when the role finishes, as a list of dictionaries with the keys <code class="docutils literal notranslate"><span class="pre">name</span></code>, the device name in <code class="docutils literal notranslate"><span class="pre">/dev/mapper</span></code>; <code class="docutils literal notranslate"><span class="pre">wwid</span></code>; and <code class="docutils literal notranslate"><span class="pre">dm</span></code>, the device-mapper device, for example <code class="ansible-value docutils literal notranslate"><span class="pre">dm-3</span></code>.</p>
+<p>Empty when <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-enabled"><span class="std std-ref"><span class="pre">multipath_enabled</span></span></a></strong></code> is <code class="ansible-value docutils literal notranslate"><span class="pre">false</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-returned-bold">Returned:</strong> always</p>
+<p class="ansible-option-line ansible-option-sample"><strong class="ansible-option-sample-bold">Sample:</strong> <code class="ansible-option-sample docutils literal notranslate"><span class="pre">[{&quot;dm&quot;:</span> <span class="pre">&quot;dm-3&quot;,</span> <span class="pre">&quot;name&quot;:</span> <span class="pre">&quot;appdata&quot;,</span> <span class="pre">&quot;wwid&quot;:</span> <span class="pre">&quot;3600a098038303053453f463045727a53&quot;}]</span></code></p>
+</div></td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="authors">
-<h3><a class="toc-backref" href="#id7" role="doc-backlink">Authors</a><a class="headerlink" href="#authors" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id8" role="doc-backlink">Authors</a><a class="headerlink" href="#authors" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Todd Gill (&#64;trgill)</p></li>
 </ul>

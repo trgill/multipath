@@ -135,3 +135,20 @@
     __aliases: >-
       {{ multipath_multipaths | selectattr('alias', 'defined')
       | map(attribute='alias') | reject('none') | list }}
+
+- name: Assert multipath_wait_timeout is a positive integer
+  ansible.builtin.assert:
+    that:
+      - multipath_wait_timeout | int > 0
+    fail_msg: >-
+      multipath_wait_timeout must be a positive integer,
+      got {{ multipath_wait_timeout }}
+
+- name: Assert multipath_wait_for_devices contains device names
+  ansible.builtin.assert:
+    that:
+      - item is match('^[^/\s"]+$')
+    fail_msg: >-
+      multipath_wait_for_devices entries must be device names in
+      /dev/mapper, without slashes or whitespace, got '{{ item }}'
+  loop: "{{ multipath_wait_for_devices }}"

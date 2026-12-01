@@ -18,3 +18,18 @@ notes:
     The role reloads C(multipathd) itself when the configuration changes,
     instead of with a handler, so that the new configuration is active
     before the next role in the play runs.
+
+return:
+  multipath_maps:
+    description:
+      - The multipath devices that exist when the role finishes, as a list
+        of dictionaries with the keys C(name), the device name in
+        C(/dev/mapper); C(wwid); and C(dm), the device-mapper device, for
+        example V(dm-3).
+      - Empty when O(multipath_enabled) is V(false).
+    type: list
+    returned: always
+    sample:
+      - name: appdata
+        wwid: 3600a098038303053453f463045727a53
+        dm: dm-3

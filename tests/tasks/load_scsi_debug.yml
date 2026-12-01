@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Create a disk with two paths with the scsi_debug module.
+# Output:
+# - __test_scsi_debug_wwid - the WWID multipath uses for the disk
+# The play ends for the host if scsi_debug is not available.
+---
+- name: Check whether the scsi_debug module is available
+  ansible.builtin.command: modinfo scsi_debug
+  register: __test_modinfo
+  changed_when: false
+  failed_when: false
+
+# scsi_debug is in kernel-modules-internal on Fedora and EL 9 and later,
+# and in kernel-modules-extra on some other kernels
+- name: Install the package with the scsi_debug module
+  ansible.builtin.package:
+    name: "{{ item }}-{{ ansible_facts['kernel'] }}"
+    state: present
+  loop:
+    - kernel-modules-internal
+    - kernel-modules-extra
+  register: __test_module_packages
+  failed_when: false
+  when: __test_modinfo.rc != 0
+
+- name: Check again whether the scsi_debug module is available
+  ansible.builtin.command: modinfo scsi_debug
+  register: __test_modinfo
+  changed_when: false
+  failed_when: false
+
+- name: Skip the test if scsi_debug is not available
+  when: __test_modinfo.rc != 0
+  block:
+    - name: Report that the test is skipped
+      ansible.builtin.debug:
+        msg: >-
+          SKIPPED: the scsi_debug module is not available for kernel
+          {{ ansible_facts['kernel'] }}
+
+    - name: End the play for this host
+      ansible.builtin.meta: end_host
+
+- name: Load scsi_debug with one disk visible through two hosts
+  ansible.builtin.command: >-
+    modprobe scsi_debug add_host=2 num_tgts=1 max_luns=1 dev_size_mb=16
+    vpd_use_hostno=0
+  changed_when: true
+
+- name: Wait for udev to process the new disks
+  ansible.builtin.command: udevadm settle
+  changed_when: false
+
+- name: Find the scsi_debug disks
+  ansible.builtin.command: lsblk --nodeps --noheadings --paths -o NAME,MODEL
+  register: __test_lsblk
+  changed_when: false
+
+- name: Set the scsi_debug disks
+  ansible.builtin.set_fact:
+    __test_scsi_debug_disks: >-
+      {{ __test_lsblk.stdout_lines | select('search', 'scsi_debug') |
+         map('split') | map('first') | list }}
+
+- name: Verify scsi_debug created two disks
+  ansible.builtin.assert:
+    that: __test_scsi_debug_disks | length == 2
+    fail_msg: >-
+      Expected two scsi_debug disks, got {{ __test_scsi_debug_disks }}
+
+- name: Get the WWID of the scsi_debug disk
+  ansible.builtin.command: >-
+    udevadm info --query=property --property=ID_SERIAL --value
+    {{ __test_scsi_debug_disks[0] }}
+  register: __test_wwid
+  changed_when: false
+
+- name: Set the WWID of the scsi_debug disk
+  ansible.builtin.set_fact:
+    __test_scsi_debug_wwid: "{{ __test_wwid.stdout | trim }}"

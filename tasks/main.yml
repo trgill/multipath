@@ -151,6 +151,52 @@
       register: __multipath_disable_result
       when: item.status is defined
 
+- name: Wait for the multipath devices and report them
+  when:
+    - multipath_enabled | bool
+    - __multipath_installed | bool
+  block:
+    - name: Wait for the multipath devices
+      when:
+        - multipath_wait_for_devices | length > 0
+        - not ansible_check_mode
+      block:
+        - name: Wait for udev to finish processing device events
+          ansible.builtin.command: >-
+            udevadm settle --timeout={{ multipath_wait_timeout }}
+          changed_when: false
+
+        - name: Wait for the multipath devices to appear in /dev/mapper
+          ansible.builtin.wait_for:
+            path: /dev/mapper/{{ item }}
+            timeout: "{{ multipath_wait_timeout }}"
+            msg: >-
+              /dev/mapper/{{ item }} did not appear within
+              {{ multipath_wait_timeout }} seconds
+          loop: "{{ multipath_wait_for_devices }}"
+
+    - name: Get the multipath devices
+      ansible.builtin.command: multipathd show maps raw format "%n %w %d"
+      register: __multipath_maps_cmd
+      changed_when: false
+      check_mode: false
+      # in check mode multipathd may not be running yet
+      failed_when: >-
+        __multipath_maps_cmd.rc != 0 and not ansible_check_mode
+
+- name: Set multipath_maps
+  ansible.builtin.set_fact:
+    multipath_maps: >-
+      {%- set maps = [] -%}
+      {%- for line in __multipath_maps_cmd.stdout_lines | d([]) -%}
+      {%-   set fields = line.split() -%}
+      {%-   if fields | length == 3 -%}
+      {%-     set _ = maps.append({'name': fields[0], 'wwid': fields[1],
+                                   'dm': fields[2]}) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ maps }}
+
 - name: Set whether the role changed the managed node
   ansible.builtin.set_fact:
     __multipath_changed: >-

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Remove the multipath devices on scsi_debug disks and unload scsi_debug.
+# Run this after multipathd is stopped, so that it does not create the
+# multipath devices again.
+---
+- name: Remove the unused multipath devices
+  ansible.builtin.command: multipath -F
+  register: __test_flush
+  changed_when: true
+  failed_when: false
+
+- name: Unload the scsi_debug module
+  ansible.builtin.command: modprobe -r scsi_debug
+  register: __test_rmmod
+  changed_when: true
+  # udev can briefly keep the disks open after the multipath device is
+  # removed
+  until: __test_rmmod.rc == 0 or 'not found' in __test_rmmod.stderr
+  retries: 10
+  delay: 3
+  failed_when: >-
+    __test_rmmod.rc != 0 and 'not found' not in __test_rmmod.stderr
+
+- name: Remove the scsi_debug WWID from the multipath wwids file
+  ansible.builtin.lineinfile:
+    path: /etc/multipath/wwids
+    regexp: "{{ __test_scsi_debug_wwid | regex_escape }}"
+    state: absent
+  when: __test_scsi_debug_wwid is defined

@@ -12,6 +12,8 @@
 
   - [Examples](#examples)
 
+  - [Return Variables](#return-variables)
+
   - [Authors](#authors)
 
 ## Entry point `main` -- Configure device-mapper-multipath
@@ -55,6 +57,8 @@
 | - **settings** *dictionary*                                     | Other `multipath` keywords, as a dictionary of keyword and value, for example `{no_path_retry: queue}`. Values must be strings, numbers or booleans. **Default:** `{}` |
 | - **wwid** *string / required*                                  | WWID of the multipath device, as shown by `multipath -ll`. |
 | **multipath_user_friendly_names** *boolean*                     | Value of `user_friendly_names` in the `defaults` section. When `true`, multipath devices without an alias are named `mpathN` instead of by their WWID. `mpathN` names can differ between hosts, so use **`multipath_multipaths`** aliases for names that other roles and playbooks refer to. **Choices:** `false`, `true` (default) |
+| **multipath_wait_for_devices** *list / elements=string*         | Names of multipath devices in `/dev/mapper`, for example aliases set with **`multipath_multipaths`**, that must exist before the role returns. The role fails if a device does not appear within **`multipath_wait_timeout`** seconds. Use this when a role that runs next, such as `storage`, uses the devices. Not checked in check mode. **Default:** `[]` |
+| **multipath_wait_timeout** *integer*                            | How long to wait for each device in **`multipath_wait_for_devices`**, in seconds. **Default:** `60` |
 
 ### Attributes
 
@@ -92,6 +96,8 @@
         multipath_multipaths:
           - wwid: 3600a098038303053453f463045727a53
             alias: appdata
+        multipath_wait_for_devices:
+          - appdata
 
     - name: Create a volume group on the multipath device
       ansible.builtin.include_role:
@@ -105,6 +111,14 @@
                 size: 100g
                 mount_point: /srv/app
 ```
+
+### Return Variables
+
+The following variables are set by this role:
+
+| Key                                         | Description |
+| ------------------------------------------- | --- |
+| **multipath_maps** *list / elements=string* | The multipath devices that exist when the role finishes, as a list of dictionaries with the keys `name`, the device name in `/dev/mapper`; `wwid`; and `dm`, the device-mapper device, for example `dm-3`. Empty when **`multipath_enabled`** is `false`. **Returned:** always **Sample:** `[{"dm": "dm-3", "name": "appdata", "wwid": "3600a098038303053453f463045727a53"}]` |
 
 ### Authors
 

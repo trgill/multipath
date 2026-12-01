@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+# scsi_debug presents the same disk through two SCSI hosts, which multipath
+# combines into one multipath device with two paths.
+- name: Test waiting for multipath devices and reporting them
+  hosts: all
+  vars:
+    __test_alias: lsr_test_mpath
+  tasks:
+    - name: Run test in a block to clean up in always
+      block:
+        - name: Load the scsi_debug module
+          ansible.builtin.include_tasks: tasks/load_scsi_debug.yml
+
+        - name: Run the role and wait for the multipath device
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_multipaths:
+              - wwid: "{{ __test_scsi_debug_wwid }}"
+                alias: "{{ __test_alias }}"
+            multipath_wait_for_devices:
+              - "{{ __test_alias }}"
+            multipath_wait_timeout: 60
+
+        - name: Show multipath_maps
+          ansible.builtin.debug:
+            var: multipath_maps
+
+        - name: Verify multipath_maps reports the multipath device
+          ansible.builtin.assert:
+            that:
+              - multipath_maps | selectattr('name', 'eq', __test_alias) |
+                selectattr('wwid', 'eq', __test_scsi_debug_wwid) | list |
+                length == 1
+            fail_msg: >-
+              multipath_maps does not contain {{ __test_alias }} with
+              wwid {{ __test_scsi_debug_wwid }}
+
+        - name: Get the paths of the multipath device
+          ansible.builtin.command: multipath -ll {{ __test_alias }}
+          register: __test_multipath_ll
+          changed_when: false
+
+        - name: Verify the multipath device has two paths
+          ansible.builtin.assert:
+            that:
+              - __test_multipath_ll.stdout_lines |
+                select('search', '[0-9]+:[0-9]+:[0-9]+:[0-9]+ sd') | list |
+                length == 2
+            fail_msg: >-
+              {{ __test_alias }} does not have two paths:
+              {{ __test_multipath_ll.stdout }}
+
+        - name: Run the role and wait for a device that does not exist
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: /dev/mapper/lsr_missing did not appear
+            multipath_multipaths:
+              - wwid: "{{ __test_scsi_debug_wwid }}"
+                alias: "{{ __test_alias }}"
+            multipath_wait_for_devices:
+              - lsr_missing
+            multipath_wait_timeout: 3
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup
+
+        - name: Remove the multipath device and unload scsi_debug
+          include_tasks: tasks/unload_scsi_debug.yml
+          tags: tests::cleanup

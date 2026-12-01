@@ -26,3 +26,8 @@ multipath_multipaths: []
 # When to rebuild the initramfs after multipath.conf changes: auto, always
 # or never
 multipath_initramfs_update: auto
+
+# Names of multipath devices in /dev/mapper to wait for, and how long to
+# wait, in seconds
+multipath_wait_for_devices: []
+multipath_wait_timeout: 60
