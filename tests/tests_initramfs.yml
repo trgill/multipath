@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Test rebuilding the initramfs after a configuration change
+  hosts: all
+  tasks:
+    - name: Run test in a block to clean up in always
+      block:
+        - name: Check if system is ostree
+          ansible.builtin.stat:
+            path: /run/ostree-booted
+          register: __test_ostree
+
+        - name: Skip the test on ostree systems
+          ansible.builtin.meta: end_host
+          when: __test_ostree.stat.exists
+
+        # run_role_with_clear_facts.yml clears ansible_facts, so save the
+        # path before the role runs
+        - name: Set the initramfs path of the running kernel
+          ansible.builtin.set_fact:
+            __test_initramfs: /boot/initramfs-{{ ansible_facts['kernel'] }}.img
+
+        - name: Check whether the initramfs includes multipath
+          ansible.builtin.command: lsinitrd -m
+          register: __test_lsinitrd
+          changed_when: false
+
+        - name: Get the initramfs before the role runs
+          ansible.builtin.stat:
+            path: "{{ __test_initramfs }}"
+          register: __test_before
+
+        - name: Run the role with multipath_initramfs_update never
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_initramfs_update: never
+            multipath_defaults:
+              polling_interval: 5
+
+        - name: Get the initramfs after never
+          ansible.builtin.stat:
+            path: "{{ __test_initramfs }}"
+          register: __test_never
+
+        - name: Verify never did not rebuild the initramfs
+          ansible.builtin.assert:
+            that: __test_never.stat.mtime == __test_before.stat.mtime
+            fail_msg: multipath_initramfs_update never rebuilt the initramfs
+
+        - name: Run the role with multipath_initramfs_update auto
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_initramfs_update: auto
+            multipath_defaults:
+              polling_interval: 6
+
+        - name: Get the initramfs after auto
+          ansible.builtin.stat:
+            path: "{{ __test_initramfs }}"
+          register: __test_auto
+
+        - name: Verify auto rebuilt the initramfs only if it has multipath
+          ansible.builtin.assert:
+            that: >-
+              (__test_auto.stat.mtime != __test_never.stat.mtime) ==
+              ('multipath' in __test_lsinitrd.stdout_lines | map('trim') | list)
+            fail_msg: >-
+              multipath_initramfs_update auto did not follow whether the
+              initramfs includes multipath
+
+        - name: Run the role with multipath_initramfs_update always
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_initramfs_update: always
+            multipath_defaults:
+              polling_interval: 7
+
+        - name: Get the initramfs after always
+          ansible.builtin.stat:
+            path: "{{ __test_initramfs }}"
+          register: __test_always
+
+        - name: Verify always rebuilt the initramfs
+          ansible.builtin.assert:
+            that: __test_always.stat.mtime != __test_auto.stat.mtime
+            fail_msg: multipath_initramfs_update always did not rebuild
+
+        - name: Run the role with always and no configuration change
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_initramfs_update: always
+            multipath_defaults:
+              polling_interval: 7
+
+        - name: Get the initramfs after the second run
+          ansible.builtin.stat:
+            path: "{{ __test_initramfs }}"
+          register: __test_always_again
+
+        - name: Verify the initramfs is rebuilt only after a change
+          ansible.builtin.assert:
+            that:
+              - __test_always_again.stat.mtime == __test_always.stat.mtime
+              - not __multipath_changed | bool
+            fail_msg: The initramfs was rebuilt without a configuration change
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup
+
+        - name: Rebuild the initramfs without the test configuration
+          ansible.builtin.command: dracut --force --regenerate-all
+          changed_when: true
+          when:
+            - __test_lsinitrd.stdout_lines is defined
+            - "'multipath' in __test_lsinitrd.stdout_lines | map('trim') | list"
+          tags: tests::cleanup

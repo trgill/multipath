@@ -94,6 +94,18 @@
       register: __multipath_services_result
       when: __multipath_installed | bool
 
+    # ostree systems build the initramfs on the server, so it is not
+    # rebuilt here.  import_tasks, not include_tasks: a skipped include does
+    # not register its results, so __multipath_initramfs_result would keep
+    # the value from an earlier run of the role in the same play.
+    - name: Rebuild the initramfs
+      ansible.builtin.import_tasks: initramfs.yml
+      when:
+        - __multipath_installed | bool
+        - __multipath_conf_result is changed
+        - multipath_initramfs_update != 'never'
+        - not __multipath_is_ostree | d(false)
+
     # Reload directly instead of using a handler: the new configuration must
     # be active before this role returns, so that roles which run next, such
     # as storage, see the multipath devices it defines.
@@ -146,6 +158,7 @@
           __multipath_conf_result | d({}),
           __multipath_services_result | d({}),
           __multipath_reload_result | d({}),
+          __multipath_initramfs_result | d({}),
           __multipath_disable_result | d({})] | select('changed') | list |
          length > 0 }}
 

@@ -892,6 +892,19 @@ tr .ansibleOptionLink {
 </div></td>
 </tr>
 <tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_initramfs_update"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-initramfs-update"><strong>multipath_initramfs_update</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_initramfs_update" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>When to rebuild the initramfs of all installed kernels after <code class="docutils literal notranslate"><span class="pre">/etc/multipath.conf</span></code> changes, so that multipath devices that are set up during early boot use the new configuration. <code class="ansible-value docutils literal notranslate"><span class="pre">auto</span></code> rebuilds it only if the initramfs of the running kernel includes the dracut <code class="docutils literal notranslate"><span class="pre">multipath</span></code> module, which is the case when the root filesystem or another device needed at boot is on multipath. <code class="ansible-value docutils literal notranslate"><span class="pre">always</span></code> rebuilds it on every configuration change, and <code class="ansible-value docutils literal notranslate"><span class="pre">never</span></code> does not rebuild it. The initramfs is not rebuilt on ostree systems.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">&quot;auto&quot;</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">&quot;always&quot;</span></code></p></li>
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">&quot;never&quot;</span></code></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths"><strong>multipath_multipaths</strong></p>
 <a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
 </div></td>
@@ -899,14 +912,14 @@ tr .ansibleOptionLink {
 <p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths/alias"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths-alias"><strong>alias</strong></p>
 <a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths/alias" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Name of the multipath device, for example <code class="ansible-value docutils literal notranslate"><span class="pre">appdata</span></code> for <code class="docutils literal notranslate"><span class="pre">/dev/mapper/appdata</span></code>. Can contain letters, digits, and the characters <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">.</span></code> and <code class="docutils literal notranslate"><span class="pre">+</span></code>.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths/settings"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths-settings"><strong>settings</strong></p>
 <a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths/settings" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
 </div></td>
@@ -914,14 +927,14 @@ tr .ansibleOptionLink {
 <p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{}</span></code></p>
 </div></td>
 </tr>
-<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths/wwid"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths-wwid"><strong>wwid</strong></p>
 <a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths/wwid" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
 </div></td>
 <td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>WWID of the multipath device, as shown by <code class="docutils literal notranslate"><span class="pre">multipath</span> <span class="pre">-ll</span></code>.</p>
 </div></td>
 </tr>
-<tr class="row-odd"><td><div class="ansible-option-cell">
+<tr class="row-even"><td><div class="ansible-option-cell">
 <div class="ansibleOptionAnchor" id="parameter-main--multipath_user_friendly_names"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-user-friendly-names"><strong>multipath_user_friendly_names</strong></p>
 <a class="ansibleOptionLink" href="#parameter-main--multipath_user_friendly_names" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
 </div></td>

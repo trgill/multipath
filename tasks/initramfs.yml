@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Rebuild the initramfs after /etc/multipath.conf changed, so that multipath
+# devices created in early boot use the same configuration as multipathd.
+---
+- name: Check whether the initramfs includes multipath
+  ansible.builtin.command: lsinitrd -m
+  register: __multipath_lsinitrd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: multipath_initramfs_update == 'auto'
+
+- name: Rebuild the initramfs for all installed kernels
+  ansible.builtin.command: dracut --force --regenerate-all
+  register: __multipath_initramfs_result
+  changed_when: true
+  when: >-
+    multipath_initramfs_update == 'always' or
+    (__multipath_lsinitrd.rc | d(1) == 0 and
+     'multipath' in __multipath_lsinitrd.stdout_lines | map('trim') | list)

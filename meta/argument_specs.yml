@@ -189,6 +189,24 @@ argument_specs:
               Other C(multipath) keywords, as a dictionary of keyword and
               value, for example C({no_path_retry: queue}). Values must be
               strings, numbers or booleans.
+
+      multipath_initramfs_update:
+        type: str
+        choices:
+          - auto
+          - always
+          - never
+        default: auto
+        description: >-
+          When to rebuild the initramfs of all installed kernels after
+          C(/etc/multipath.conf) changes, so that multipath devices that
+          are set up during early boot use the new configuration.
+          V(auto) rebuilds it only if the initramfs of the running kernel
+          includes the dracut C(multipath) module, which is the case when
+          the root filesystem or another device needed at boot is on
+          multipath. V(always) rebuilds it on every configuration change,
+          and V(never) does not rebuild it.
+          The initramfs is not rebuilt on ostree systems.
     examples: |
       - name: Name a SAN LUN and create a volume group on it
         hosts: all

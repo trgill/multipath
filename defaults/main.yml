@@ -22,3 +22,7 @@ multipath_devices: []
 
 # Entries for the "multipaths" section - per WWID settings and aliases
 multipath_multipaths: []
+
+# When to rebuild the initramfs after multipath.conf changes: auto, always
+# or never
+multipath_initramfs_update: auto
