@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+---
+# Descriptions use antsibull semantic markup, not Markdown:
+# C(code), V(value), O(option), L(text,url), B(bold).
+argument_specs:
+  main:
+    short_description: Configure device-mapper-multipath
+    description:
+      - Install and configure device-mapper-multipath.
+    author:
+      - Todd Gill (@trgill)
+    attributes:
+      check_mode:
+        support: full
+        description: Whether the role can run in check mode.
+      idempotent:
+        support: full
+        description: Whether a second run with the same arguments reports no change.
+      platforms:
+        support: full
+        description: Target operating systems.
+        details:
+          - C(Fedora)
+          - C(RHEL) and compatible Enterprise Linux 8, 9 and 10
+    options: {}
+    examples: |
+      - name: Configure multipath with the role defaults
+        hosts: all
+        roles:
+          - linux-system-roles.multipath
