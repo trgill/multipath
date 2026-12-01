@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+# meta/argument_specs.yml checks types and the allowed keys of each entry.
+# The checks below cover what it cannot express: values that may be a
+# string or a boolean, keys that depend on each other, uniqueness across
+# entries, and characters that cannot be written safely to multipath.conf.
+
+- name: Assert multipath_find_multipaths has a valid value
+  ansible.builtin.assert:
+    that:
+      - >-
+        multipath_find_multipaths is sameas true
+        or multipath_find_multipaths is sameas false
+        or multipath_find_multipaths | string in
+        __multipath_find_multipaths_values
+    fail_msg: >-
+      multipath_find_multipaths must be a boolean or one of
+      {{ __multipath_find_multipaths_values | join(', ') }},
+      got '{{ multipath_find_multipaths }}'
+
+- name: Assert multipath_defaults does not repeat dedicated variables
+  ansible.builtin.assert:
+    that:
+      - "'user_friendly_names' not in multipath_defaults"
+      - "'find_multipaths' not in multipath_defaults"
+    fail_msg: >-
+      Set user_friendly_names and find_multipaths with
+      multipath_user_friendly_names and multipath_find_multipaths,
+      not in multipath_defaults
+
+- name: Assert multipath.conf settings have valid keywords and values
+  ansible.builtin.assert:
+    that:
+      - __keys | reject('match', '^[a-z][a-z0-9_]*$') | list | length == 0
+      - __values | select('mapping') | list | length == 0
+      - >-
+        __values | reject('string') | select('iterable') | list | length == 0
+      - __values | select('none') | list | length == 0
+      - >-
+        __values | select('string') | select('search', '["\n\r]')
+        | list | length == 0
+    fail_msg: >-
+      {{ item.name }} must contain only lowercase multipath.conf keywords
+      with string, number or boolean values, and string values must not
+      contain double quotes or newlines, got {{ item.settings }}
+  vars:
+    __keys: "{{ item.settings | list }}"
+    __values: "{{ item.settings.values() | list }}"
+  # one entry per settings dict: multipath_defaults, then the settings of
+  # each multipath_devices and multipath_multipaths entry
+  loop: >-
+    {%- set out = [{'name': 'multipath_defaults',
+                    'settings': multipath_defaults}] -%}
+    {%- for dev in multipath_devices -%}
+    {%-   set _ = out.append({'name': 'multipath_devices[' ~ loop.index0 ~
+                              '].settings',
+                              'settings': dev.settings | d({}, true)}) -%}
+    {%- endfor -%}
+    {%- for mp in multipath_multipaths -%}
+    {%-   set _ = out.append({'name': 'multipath_multipaths[' ~ loop.index0 ~
+                              '].settings',
+                              'settings': mp.settings | d({}, true)}) -%}
+    {%- endfor -%}
+    {{ out }}
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Assert blocklist and blocklist exception entries are valid
+  ansible.builtin.assert:
+    that:
+      - __match_keys | length == 1
+      - "'product' not in __keys or 'vendor' in __keys"
+      - >-
+        __values | select('string') | select('search', '["\n\r]')
+        | list | length == 0
+    fail_msg: >-
+      Each {{ item.0 }} entry must set exactly one of
+      {{ __multipath_blocklist_match_keys | join(', ') }}; product may
+      only be used with vendor; and values must not contain double quotes
+      or newlines, got {{ item.1 }}
+  vars:
+    __set: "{{ item.1 | dict2items | rejectattr('value', 'none') | list }}"
+    __keys: "{{ __set | map(attribute='key') | list }}"
+    __values: "{{ __set | map(attribute='value') | list }}"
+    __match_keys: "{{ __keys | intersect(__multipath_blocklist_match_keys) }}"
+  loop: >-
+    {{ ['multipath_blocklist'] | product(multipath_blocklist) | list
+    + ['multipath_blocklist_exceptions']
+    | product(multipath_blocklist_exceptions) | list }}
+  loop_control:
+    label: "{{ item.0 }}"
+
+- name: Assert multipath_devices vendor and product are valid
+  ansible.builtin.assert:
+    that:
+      - item.vendor is string
+      - item.product is string
+      - item.vendor is not search('["\n\r]')
+      - item.product is not search('["\n\r]')
+    fail_msg: >-
+      multipath_devices vendor and product must be strings without double
+      quotes or newlines, got {{ item }}
+  loop: "{{ multipath_devices }}"
+  loop_control:
+    label: "{{ item.vendor | d('') }} {{ item.product | d('') }}"
+
+- name: Assert multipath_multipaths wwid and alias are valid
+  ansible.builtin.assert:
+    that:
+      - item.wwid is string
+      - item.wwid is match('^[^\s"]+$')
+      - >-
+        item.alias | d(none) is none
+        or item.alias is match('^[A-Za-z0-9_.+-]+$')
+    fail_msg: >-
+      multipath_multipaths wwid must be a string without whitespace or
+      double quotes, and alias may contain only letters, digits,
+      underscore (_), hyphen (-), dot (.) and plus (+), got {{ item }}
+  loop: "{{ multipath_multipaths }}"
+  loop_control:
+    label: "{{ item.wwid | d('') }}"
+
+- name: Assert multipath_multipaths wwids and aliases are unique
+  ansible.builtin.assert:
+    that:
+      - __wwids | unique | length == __wwids | length
+      - __aliases | unique | length == __aliases | length
+    fail_msg: >-
+      Each wwid and each alias may appear only once in
+      multipath_multipaths, got wwids {{ __wwids }} and aliases
+      {{ __aliases }}
+  vars:
+    __wwids: "{{ multipath_multipaths | map(attribute='wwid') | list }}"
+    __aliases: >-
+      {{ multipath_multipaths | selectattr('alias', 'defined')
+      | map(attribute='alias') | reject('none') | list }}

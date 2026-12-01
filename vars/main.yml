@@ -4,8 +4,39 @@
 # You can override these by defining the same variable with a different
 # value in a platform/version specific file in vars/
 
-__multipath_packages: []
-__multipath_services: []
+__multipath_packages:
+  - device-mapper-multipath
+__multipath_services:
+  - multipathd
+# units that must be stopped and disabled when multipath_enabled is false;
+# the socket is listed first so that it cannot reactivate the service
+__multipath_disable_units:
+  - multipathd.socket
+  - multipathd.service
+__multipath_conf_path: /etc/multipath.conf
+# matches the configuration errors that "multipath -t" reports on stderr,
+# for example "/etc/multipath.conf line 3, invalid keyword in the defaults
+# section: foo", "... invalid value for no_path_retry: ..." and
+# "missing '}' at end of /etc/multipath.conf"
+__multipath_conf_error_regex: "line [0-9]+, |missing '[{}]'"
+# the keywords that select devices in multipath_blocklist and
+# multipath_blocklist_exceptions entries
+__multipath_blocklist_match_keys:
+  - wwid
+  - devnode
+  - property
+  - protocol
+  - vendor
+# the find_multipaths values accepted by multipath.conf(5); true and false
+# are also accepted and rendered as yes and no
+__multipath_find_multipaths_values:
+  - "yes"
+  - "no"
+  - "on"
+  - "off"
+  - strict
+  - greedy
+  - smart
 # ansible_facts required by the role
 __multipath_required_facts:
   - distribution

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Run the role and verify that it fails with the expected error.
+# Input:
+# - __expected_error - text that the failure message must contain
+# - any role variables
+---
+- name: Run the role and expect it to fail
+  block:
+    - name: Run the role
+      include_tasks: tasks/run_role_with_clear_facts.yml
+
+    - name: Unreachable task
+      ansible.builtin.fail:
+        msg: UNREACH
+
+  rescue:
+    - name: Assert the role failed with the expected error
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_result.msg | d('') != 'UNREACH'
+          - __expected_error in __failure_text
+        fail_msg: >-
+          Expected the role to fail with '{{ __expected_error }}',
+          got '{{ __failure_text }}'
+      vars:
+        # failure details have different shapes across Ansible versions
+        __failure_text: >-
+          {{
+            (
+              [ansible_failed_result.msg | d('') | string]
+              + (ansible_failed_result.results | d([])
+                 | selectattr('msg', 'defined')
+                 | map(attribute='msg') | map('string') | list)
+            ) | join(' ')
+          }}

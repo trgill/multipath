@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Verify invalid parameters are rejected
+  hosts: all
+  tasks:
+    - name: Run invalid input tests
+      block:
+        # argument_specs validation needs Ansible 2.11 or later
+        - name: Run argument specs validation tests
+          when: ansible_version.full is version("2.11", ">=")
+          block:
+            - name: Reject a non-boolean multipath_enabled
+              include_tasks: tasks/run_role_expect_failure.yml
+              vars:
+                __expected_error: multipath_enabled
+                multipath_enabled: not_a_bool
+
+            - name: Reject a multipath_multipaths entry without wwid
+              include_tasks: tasks/run_role_expect_failure.yml
+              vars:
+                __expected_error: wwid
+                multipath_multipaths:
+                  - alias: no_wwid
+
+            - name: Reject an unknown multipath_blocklist key
+              include_tasks: tasks/run_role_expect_failure.yml
+              vars:
+                __expected_error: lsr_unknown_key
+                multipath_blocklist:
+                  - lsr_unknown_key: value
+
+        - name: Reject an invalid multipath_find_multipaths
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_find_multipaths must be a boolean or one of
+            multipath_find_multipaths: sometimes
+
+        - name: Reject user_friendly_names in multipath_defaults
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: Set user_friendly_names and find_multipaths with
+            multipath_defaults:
+              user_friendly_names: false
+
+        - name: Reject a nested value in multipath_defaults
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_defaults must contain only
+            multipath_defaults:
+              polling_interval:
+                nested: 1
+
+        - name: Reject a double quote in multipath_devices settings
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_devices[0].settings must contain only
+            multipath_devices:
+              - vendor: LSR_TEST
+                product: ARRAY
+                settings:
+                  features: '1 "queue_if_no_path'
+
+        - name: Reject a blocklist entry with two match keywords
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: Each multipath_blocklist entry must set exactly one
+            multipath_blocklist:
+              - wwid: "^3600lsrtest"
+                devnode: "^sd[a-z]"
+
+        - name: Reject a blocklist exception with product but no vendor
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: >-
+              Each multipath_blocklist_exceptions entry must set exactly one
+            multipath_blocklist_exceptions:
+              - product: ARRAY
+
+        - name: Reject an alias with a slash
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: alias may contain only
+            multipath_multipaths:
+              - wwid: 3600lsrtest0000000000000000000001
+                alias: lsr/test
+
+        - name: Reject a duplicate alias
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: Each wwid and each alias may appear only once
+            multipath_multipaths:
+              - wwid: 3600lsrtest0000000000000000000001
+                alias: lsr_test_alias
+              - wwid: 3600lsrtest0000000000000000000002
+                alias: lsr_test_alias
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup

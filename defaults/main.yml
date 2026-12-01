@@ -2,3 +2,23 @@
 ---
 # Here is the right place to put the role's input variables.
 # This file also serves as a documentation for such a variables.
+
+# Install, configure, enable and start multipathd when true.  Stop and
+# disable multipathd when false.
+multipath_enabled: true
+
+# Values for the "defaults" section of multipath.conf
+multipath_user_friendly_names: true
+multipath_find_multipaths: "yes"
+multipath_defaults: {}
+
+# Entries for the multipath.conf sections that exclude devices from
+# multipath, and that make exceptions to those exclusions
+multipath_blocklist: []
+multipath_blocklist_exceptions: []
+
+# Entries for the "devices" section - per storage array settings
+multipath_devices: []
+
+# Entries for the "multipaths" section - per WWID settings and aliases
+multipath_multipaths: []

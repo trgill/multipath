@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Configure multipath with aliases and array settings
+  hosts: all
+  vars:
+    multipath_find_multipaths: strict
+    multipath_defaults:
+      polling_interval: 10
+    multipath_blocklist:
+      - devnode: "^vd[a-z]"
+    multipath_devices:
+      - vendor: NETAPP
+        product: LUN
+        settings:
+          path_grouping_policy: group_by_prio
+          no_path_retry: 12
+    multipath_multipaths:
+      - wwid: 3600a098038303053453f463045727a53
+        alias: appdata
+  roles:
+    - linux-system-roles.multipath

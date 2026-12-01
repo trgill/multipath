@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Test multipath configuration, idempotency and check mode
+  hosts: all
+  vars:
+    multipath_find_multipaths: strict
+    multipath_defaults:
+      polling_interval: 7
+      no_path_retry: fail
+    multipath_blocklist:
+      - devnode: "^nullb[0-9]"
+      - vendor: LSR_TEST
+        product: EXCLUDED
+    multipath_blocklist_exceptions:
+      - wwid: "^3600lsrtest"
+    multipath_devices:
+      - vendor: LSR_TEST
+        product: ARRAY
+        settings:
+          path_grouping_policy: multibus
+          no_path_retry: 12
+    multipath_multipaths:
+      - wwid: 3600lsrtest0000000000000000000001
+        alias: lsr_test_alias
+        settings:
+          no_path_retry: queue
+    __test_expected_lines:
+      - 'find_multipaths "strict"'
+      - "polling_interval 7"
+      - 'no_path_retry "fail"'
+      - "user_friendly_names yes"
+      - 'devnode "^nullb[0-9]"'
+      - 'product "EXCLUDED"'
+      - 'wwid "^3600lsrtest"'
+      - 'path_grouping_policy "multibus"'
+      - "no_path_retry 12"
+      - 'wwid "3600lsrtest0000000000000000000001"'
+      - 'alias "lsr_test_alias"'
+      - 'no_path_retry "queue"'
+  tasks:
+    - name: Run test in a block to clean up in always
+      block:
+        - name: Run the role
+          include_tasks: tasks/run_role_with_clear_facts.yml
+
+        - name: Verify the role reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: The first run of the role did not report a change
+
+        - name: Check header for ansible_managed, fingerprint
+          include_tasks: tasks/check_header.yml
+          vars:
+            __file: /etc/multipath.conf
+            __fingerprint: system_role:multipath
+
+        - name: Read the generated multipath.conf
+          ansible.builtin.slurp:
+            path: /etc/multipath.conf
+          register: __test_conf
+
+        - name: Verify multipath.conf contains the configured settings
+          ansible.builtin.assert:
+            that: item in __test_conf.content | b64decode
+            fail_msg: "'{{ item }}' is missing from /etc/multipath.conf"
+          loop: "{{ __test_expected_lines }}"
+
+        - name: Get the configuration that multipathd is using
+          ansible.builtin.command: multipathd show config
+          register: __test_daemon_config
+          changed_when: false
+
+        - name: Verify multipathd loaded the new configuration
+          ansible.builtin.assert:
+            that:
+              - __test_daemon_config.stdout is search('alias "?lsr_test_alias"?')
+              - __test_daemon_config.stdout is search('polling_interval "?7"?')
+            fail_msg: multipathd is not using the generated configuration
+
+        - name: Get service facts
+          ansible.builtin.service_facts:
+          no_log: "{{ ansible_verbosity < 3 }}"
+
+        - name: Verify multipathd is running and enabled
+          ansible.builtin.assert:
+            that:
+              - ansible_facts.services['multipathd.service'].state == 'running'
+              - ansible_facts.services['multipathd.service'].status == 'enabled'
+            fail_msg: multipathd is not running and enabled
+
+        - name: Run the role again
+          include_tasks: tasks/run_role_with_clear_facts.yml
+
+        - name: Verify the second run did not change anything
+          ansible.builtin.assert:
+            that: not __multipath_changed | bool
+            fail_msg: The role is not idempotent
+
+        - name: Run the role in check mode with a different alias
+          include_tasks:
+            file: tasks/run_role_with_clear_facts.yml
+            apply:
+              check_mode: true
+          vars:
+            multipath_multipaths:
+              - wwid: 3600lsrtest0000000000000000000001
+                alias: lsr_test_alias_renamed
+
+        - name: Verify check mode reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: Check mode did not report the configuration change
+
+        - name: Read multipath.conf after check mode
+          ansible.builtin.slurp:
+            path: /etc/multipath.conf
+          register: __test_conf_check_mode
+
+        - name: Verify check mode did not change multipath.conf
+          ansible.builtin.assert:
+            that: __test_conf_check_mode.content == __test_conf.content
+            fail_msg: Check mode changed /etc/multipath.conf
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup

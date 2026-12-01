@@ -1,7 +1,153 @@
 # SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
 ---
 - name: Set platform/version specific variables
   include_tasks: tasks/set_vars.yml
+
+- name: Validate role parameters
+  ansible.builtin.include_tasks: assert_role_vars.yml
+
+- name: Configure and start multipath
+  when: multipath_enabled | bool
+  block:
+    - name: Ensure required packages are installed
+      ansible.builtin.package:
+        name: "{{ __multipath_packages }}"
+        state: present
+        use: "{{ (__multipath_is_ostree | d(false)) |
+                 ternary('ansible.posix.rhel_rpm_ostree', omit) }}"
+      register: __multipath_packages_result
+
+    # In check mode the packages are not really installed when the task
+    # above reports a change, so the multipath commands and the multipathd
+    # unit do not exist yet and the tasks that need them are skipped.
+    - name: Set whether multipath is installed on the managed node
+      ansible.builtin.set_fact:
+        __multipath_installed: >-
+          {{ not (ansible_check_mode and
+                  __multipath_packages_result is changed) }}
+
+    - name: Generate and check {{ __multipath_conf_path }}
+      block:
+        - name: Generate {{ __multipath_conf_path }}
+          ansible.builtin.template:
+            src: multipath.conf.j2
+            dest: "{{ __multipath_conf_path }}"
+            owner: root
+            group: root
+            mode: "0644"
+            backup: true
+          register: __multipath_conf_result
+
+        # multipath has no option to read another configuration file, and it
+        # exits 0 even when the configuration has errors, so check the file
+        # after it is written and look for the errors multipath reports.
+        - name: Check the generated configuration for errors
+          ansible.builtin.command: multipath -t
+          register: __multipath_conf_check
+          changed_when: false
+          failed_when: >-
+            __multipath_conf_check.rc != 0 or
+            __multipath_conf_check.stderr is search(__multipath_conf_error_regex)
+          when:
+            - __multipath_conf_result is changed
+            - __multipath_installed | bool
+            - not ansible_check_mode
+
+      rescue:
+        - name: Restore the previous {{ __multipath_conf_path }}
+          ansible.builtin.copy:
+            src: "{{ __multipath_conf_result.backup_file }}"
+            dest: "{{ __multipath_conf_path }}"
+            remote_src: true
+            owner: root
+            group: root
+            mode: "0644"
+          when:
+            - __multipath_conf_result is defined
+            - __multipath_conf_result.backup_file is defined
+
+        - name: Remove the new {{ __multipath_conf_path }}
+          ansible.builtin.file:
+            path: "{{ __multipath_conf_path }}"
+            state: absent
+          when:
+            - __multipath_conf_result is defined
+            - __multipath_conf_result is changed
+            - __multipath_conf_result.backup_file is not defined
+
+        - name: Report the error in the generated configuration
+          ansible.builtin.fail:
+            msg: >-
+              The generated {{ __multipath_conf_path }} is not valid, so the
+              previous file was restored and multipathd was not reloaded:
+              {{ __multipath_conf_check.stderr_lines | d([]) |
+                 select('search', __multipath_conf_error_regex) | list |
+                 join('; ') or ansible_failed_result.msg | d('') }}
+
+    - name: Ensure multipathd is enabled and started
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop: "{{ __multipath_services }}"
+      register: __multipath_services_result
+      when: __multipath_installed | bool
+
+    # Reload directly instead of using a handler: the new configuration must
+    # be active before this role returns, so that roles which run next, such
+    # as storage, see the multipath devices it defines.
+    - name: Reload multipathd to apply the new configuration
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: reloaded
+      loop: "{{ __multipath_services }}"
+      register: __multipath_reload_result
+      when:
+        - __multipath_installed | bool
+        - __multipath_conf_result is changed
+
+- name: Stop and disable multipath
+  when: not multipath_enabled | bool
+  block:
+    - name: Get package facts
+      ansible.builtin.package_facts:
+      no_log: "{{ ansible_verbosity < 3 }}"
+
+    - name: Get the status of the multipathd units
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+      loop: "{{ __multipath_disable_units }}"
+      register: __multipath_unit_status
+      when: __multipath_packages | first in ansible_facts.packages
+
+    # Stopping multipathd does not remove the multipath devices that exist,
+    # so filesystems and volume groups on them keep working until reboot.
+    # Newer packages ship multipathd.socket without an [Install] section.
+    # Such a static unit cannot be disabled, and the systemd module would
+    # report a change on every run if asked to, so only stop it.
+    - name: Ensure multipathd is stopped and disabled
+      ansible.builtin.systemd:
+        name: "{{ item.item }}"
+        state: stopped
+        enabled: >-
+          {{ (item.status.UnitFileState | d('') == 'static') |
+             ternary(omit, false) }}
+      loop: "{{ __multipath_unit_status.results | d([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: __multipath_disable_result
+      when: item.status is defined
+
+- name: Set whether the role changed the managed node
+  ansible.builtin.set_fact:
+    __multipath_changed: >-
+      {{ [__multipath_packages_result | d({}),
+          __multipath_conf_result | d({}),
+          __multipath_services_result | d({}),
+          __multipath_reload_result | d({}),
+          __multipath_disable_result | d({})] | select('changed') | list |
+         length > 0 }}
 
 - name: Record role success fingerprint
   sr_fingerprint:

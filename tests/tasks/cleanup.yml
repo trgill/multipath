@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Stop multipathd and remove the configuration created by the tests, so that
+# the next test starts from a system without multipath configured.
+---
+- name: Stop and disable multipath
+  include_tasks: tasks/run_role_with_clear_facts.yml
+  vars:
+    multipath_enabled: false
+
+- name: Find multipath.conf and its backups
+  ansible.builtin.find:
+    paths: /etc
+    patterns: "multipath.conf*"
+  register: __multipath_test_conf_files
+
+- name: Remove multipath.conf and its backups
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ __multipath_test_conf_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"

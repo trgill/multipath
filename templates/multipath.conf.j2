@@ -1,0 +1,84 @@
+{{ ansible_managed | comment }}
+{{ "system_role:multipath" | comment(prefix="", postfix="") }}
+{# SPDX-License-Identifier: MIT #}
+{# Assisted by Claude Code using model(s) Claude Opus 5.5 #}
+{#
+  Render a multipath.conf(5) value: booleans become yes/no, numbers are
+  written as-is, and everything else is written as a double-quoted string.
+  tasks/assert_role_vars.yml rejects strings that contain double quotes or
+  newlines, so no escaping is needed here.
+#}
+{% macro value(v) -%}
+{%   if v is sameas true -%}
+yes
+{%-  elif v is sameas false -%}
+no
+{%-  elif v is number -%}
+{{ v }}
+{%-  else -%}
+"{{ v }}"
+{%-  endif %}
+{%- endmacro %}
+{% macro blocklist_section(name, entries) %}
+{{ name }} {
+{%   for entry in entries %}
+{%     if entry.vendor | d(none) is not none %}
+    device {
+        vendor {{ value(entry.vendor) }}
+{%       if entry.product | d(none) is not none %}
+        product {{ value(entry.product) }}
+{%       endif %}
+    }
+{%     else %}
+{%       for key in __multipath_blocklist_match_keys %}
+{%         if entry[key] | d(none) is not none %}
+    {{ key }} {{ value(entry[key]) }}
+{%         endif %}
+{%       endfor %}
+{%     endif %}
+{%   endfor %}
+}
+{% endmacro %}
+{% set __defaults = {
+     'user_friendly_names': multipath_user_friendly_names,
+     'find_multipaths': multipath_find_multipaths,
+   } | combine(multipath_defaults) %}
+defaults {
+{% for key, val in __defaults | dictsort %}
+    {{ key }} {{ value(val) }}
+{% endfor %}
+}
+{% if multipath_blocklist | length > 0 %}
+{{ blocklist_section('blacklist', multipath_blocklist) }}{# wokeignore:rule=blacklist #}
+{%- endif %}
+{% if multipath_blocklist_exceptions | length > 0 %}
+{{ blocklist_section('blacklist_exceptions', multipath_blocklist_exceptions) }}{# wokeignore:rule=blacklist #}
+{%- endif %}
+{% if multipath_devices | length > 0 %}
+devices {
+{%   for dev in multipath_devices %}
+    device {
+        vendor {{ value(dev.vendor) }}
+        product {{ value(dev.product) }}
+{%     for key, val in (dev.settings | d({}, true)) | dictsort %}
+        {{ key }} {{ value(val) }}
+{%     endfor %}
+    }
+{%   endfor %}
+}
+{% endif %}
+{% if multipath_multipaths | length > 0 %}
+multipaths {
+{%   for mp in multipath_multipaths %}
+    multipath {
+        wwid {{ value(mp.wwid) }}
+{%     if mp.alias | d(none) is not none %}
+        alias {{ value(mp.alias) }}
+{%     endif %}
+{%     for key, val in (mp.settings | d({}, true)) | dictsort %}
+        {{ key }} {{ value(val) }}
+{%     endfor %}
+    }
+{%   endfor %}
+}
+{% endif %}

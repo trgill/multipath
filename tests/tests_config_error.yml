@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Test that a configuration multipath rejects is rolled back
+  hosts: all
+  tasks:
+    - name: Run test in a block to clean up in always
+      block:
+        - name: Run the role with a valid configuration
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_defaults:
+              polling_interval: 7
+
+        - name: Read the valid multipath.conf
+          ansible.builtin.slurp:
+            path: /etc/multipath.conf
+          register: __test_conf_valid
+
+        # lsr_bogus_keyword passes the role's own checks, which only check
+        # the keyword syntax, but multipath does not know it
+        - name: Run the role with a keyword multipath does not know
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: invalid keyword
+            multipath_defaults:
+              polling_interval: 8
+              lsr_bogus_keyword: 1
+
+        - name: Read multipath.conf after the failure
+          ansible.builtin.slurp:
+            path: /etc/multipath.conf
+          register: __test_conf_after
+
+        - name: Verify the valid multipath.conf was restored
+          ansible.builtin.assert:
+            that: __test_conf_after.content == __test_conf_valid.content
+            fail_msg: The previous /etc/multipath.conf was not restored
+
+        - name: Get the configuration that multipathd is using
+          ansible.builtin.command: multipathd show config
+          register: __test_daemon_config
+          changed_when: false
+
+        - name: Verify multipathd still uses the valid configuration
+          ansible.builtin.assert:
+            that:
+              - __test_daemon_config.stdout is search('polling_interval "?7"?')
+            fail_msg: multipathd is not using the valid configuration
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup

@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Test stopping and disabling multipath
+  hosts: all
+  tasks:
+    - name: Run test in a block to clean up in always
+      block:
+        - name: Run the role to enable multipath
+          include_tasks: tasks/run_role_with_clear_facts.yml
+
+        - name: Run the role to disable multipath
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_enabled: false
+
+        - name: Verify the role reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: Disabling multipath did not report a change
+
+        - name: Get service facts
+          ansible.builtin.service_facts:
+          no_log: "{{ ansible_verbosity < 3 }}"
+
+        - name: Verify multipathd is stopped and disabled
+          ansible.builtin.assert:
+            that:
+              - ansible_facts.services['multipathd.service'].state != 'running'
+              - ansible_facts.services['multipathd.service'].status == 'disabled'
+            fail_msg: multipathd is not stopped and disabled
+
+        - name: Get the status of multipathd.socket
+          ansible.builtin.systemd:
+            name: multipathd.socket
+          register: __test_socket
+
+        - name: Verify multipathd.socket is stopped and disabled
+          ansible.builtin.assert:
+            that:
+              - __test_socket.status.ActiveState != 'active'
+              # newer multipath packages ship the socket without an
+              # [Install] section, so it is static and cannot be disabled
+              - __test_socket.status.UnitFileState in ['disabled', 'static']
+            fail_msg: >-
+              multipathd.socket is {{ __test_socket.status.ActiveState }}
+              and {{ __test_socket.status.UnitFileState }}, expected
+              inactive and disabled or static
+
+        - name: Check that multipath.conf was kept
+          ansible.builtin.stat:
+            path: /etc/multipath.conf
+          register: __test_conf_stat
+
+        - name: Verify multipath.conf was kept
+          ansible.builtin.assert:
+            that: __test_conf_stat.stat.exists
+            fail_msg: Disabling multipath removed /etc/multipath.conf
+
+        - name: Run the role to disable multipath again
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_enabled: false
+
+        - name: Verify the second run did not change anything
+          ansible.builtin.assert:
+            that: not __multipath_changed | bool
+            fail_msg: Disabling multipath is not idempotent
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup

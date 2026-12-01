@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+# notes: and return: are rejected by ansible-lint under argument_specs.yml, so
+# they live here and are merged into the main entry point at build time.
+
+notes:
+  - >
+    The role replaces C(/etc/multipath.conf) and keeps a timestamped backup
+    of the previous file next to it. Files in C(/etc/multipath/conf.d) are
+    not changed, and multipath still reads them.
+  - >
+    After writing C(/etc/multipath.conf), the role runs C(multipath -t) and
+    fails if multipath reports an error in the file, for example an unknown
+    keyword or an invalid value. In that case the previous file is restored
+    and C(multipathd) is not reloaded.
+  - >
+    The role reloads C(multipathd) itself when the configuration changes,
+    instead of with a handler, so that the new configuration is active
+    before the next role in the play runs.

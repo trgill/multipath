@@ -661,7 +661,9 @@ tr .ansibleOptionLink {
 <li class="toctree-l1 current"><a class="current reference internal" href="#">fedora.linux_system_roles.multipath role -- Configure device-mapper-multipath</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#entry-point-main-configure-device-mapper-multipath">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> -- Configure device-mapper-multipath</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#synopsis">Synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#parameters">Parameters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#attributes">Attributes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#notes">Notes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#examples">Examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#authors">Authors</a></li>
 </ul>
@@ -703,9 +705,11 @@ tr .ansibleOptionLink {
 <li><p><a class="reference internal" href="#entry-point-main-configure-device-mapper-multipath" id="id1">Entry point <code class="docutils literal notranslate"><span class="pre">main</span></code> -- Configure device-mapper-multipath</a></p>
 <ul>
 <li><p><a class="reference internal" href="#synopsis" id="id2">Synopsis</a></p></li>
-<li><p><a class="reference internal" href="#attributes" id="id3">Attributes</a></p></li>
-<li><p><a class="reference internal" href="#examples" id="id4">Examples</a></p></li>
-<li><p><a class="reference internal" href="#authors" id="id5">Authors</a></p></li>
+<li><p><a class="reference internal" href="#parameters" id="id3">Parameters</a></p></li>
+<li><p><a class="reference internal" href="#attributes" id="id4">Attributes</a></p></li>
+<li><p><a class="reference internal" href="#notes" id="id5">Notes</a></p></li>
+<li><p><a class="reference internal" href="#examples" id="id6">Examples</a></p></li>
+<li><p><a class="reference internal" href="#authors" id="id7">Authors</a></p></li>
 </ul>
 </li>
 </ul>
@@ -715,11 +719,225 @@ tr .ansibleOptionLink {
 <section id="synopsis">
 <h3><a class="toc-backref" href="#id2" role="doc-backlink">Synopsis</a><a class="headerlink" href="#synopsis" title="Link to this heading"></a></h3>
 <ul class="simple">
-<li><p>Install and configure device-mapper-multipath.</p></li>
+<li><p>Install device-mapper-multipath, generate <code class="docutils literal notranslate"><span class="pre">/etc/multipath.conf</span></code>, and enable and start <code class="docutils literal notranslate"><span class="pre">multipathd</span></code>.</p></li>
+<li><p>The role manages the whole <code class="docutils literal notranslate"><span class="pre">/etc/multipath.conf</span></code> file. Settings that are not set with role variables use the multipath built-in defaults, which <code class="docutils literal notranslate"><span class="pre">multipath</span> <span class="pre">-t</span></code> shows.</p></li>
+<li><p>Run this role before the <code class="docutils literal notranslate"><span class="pre">storage</span></code> role when the storage role uses multipath devices, and give the storage role the stable names set with <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths"><span class="std std-ref"><span class="pre">multipath_multipaths</span></span></a></strong></code>, for example <code class="ansible-value docutils literal notranslate"><span class="pre">appdata</span></code> instead of <code class="ansible-value docutils literal notranslate"><span class="pre">mpatha</span></code>.</p></li>
 </ul>
 </section>
+<section id="parameters">
+<h3><a class="toc-backref" href="#id3" role="doc-backlink">Parameters</a><a class="headerlink" href="#parameters" title="Link to this heading"></a></h3>
+<table class="longtable ansible-option-table docutils align-default" style="width: 100%">
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Comments</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist"><strong>multipath_blocklist</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Devices that multipath must ignore. The entries are written to the multipath.conf section that excludes devices, see the multipath.conf(5) man page. Each entry sets exactly one of <code class="docutils literal notranslate"><span class="pre">wwid</span></code>, <code class="docutils literal notranslate"><span class="pre">devnode</span></code>, <code class="docutils literal notranslate"><span class="pre">property</span></code>, <code class="docutils literal notranslate"><span class="pre">protocol</span></code> or <code class="docutils literal notranslate"><span class="pre">vendor</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist/devnode"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-devnode"><strong>devnode</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist/devnode" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device node name, for example <code class="ansible-value docutils literal notranslate"><span class="pre">^vd[a-z]</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist/product"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-product"><strong>product</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist/product" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device product. Can be used only together with <code class="docutils literal notranslate"><span class="pre">vendor</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist/property"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-property"><strong>property</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist/property" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the names of the device udev properties.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist/protocol"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-protocol"><strong>protocol</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist/protocol" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the transport protocol of the device, for example <code class="ansible-value docutils literal notranslate"><span class="pre">scsi:fcp</span></code> or <code class="ansible-value docutils literal notranslate"><span class="pre">nvme:tcp</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist/vendor"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-vendor"><strong>vendor</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist/vendor" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device vendor. Written as a <code class="docutils literal notranslate"><span class="pre">device</span></code> subsection.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist/wwid"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-wwid"><strong>wwid</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist/wwid" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device WWID.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist_exceptions"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-exceptions"><strong>multipath_blocklist_exceptions</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist_exceptions" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Devices that multipath must not ignore, even if they match an entry in <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist"><span class="std std-ref"><span class="pre">multipath_blocklist</span></span></a></strong></code>. The entries are written to the multipath.conf section for exceptions to the excluded devices, see the multipath.conf(5) man page. Each entry sets exactly one of <code class="docutils literal notranslate"><span class="pre">wwid</span></code>, <code class="docutils literal notranslate"><span class="pre">devnode</span></code>, <code class="docutils literal notranslate"><span class="pre">property</span></code>, <code class="docutils literal notranslate"><span class="pre">protocol</span></code> or <code class="docutils literal notranslate"><span class="pre">vendor</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist_exceptions/devnode"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-exceptions-devnode"><strong>devnode</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist_exceptions/devnode" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device node name, for example <code class="ansible-value docutils literal notranslate"><span class="pre">^vd[a-z]</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist_exceptions/product"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-exceptions-product"><strong>product</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist_exceptions/product" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device product. Can be used only together with <code class="docutils literal notranslate"><span class="pre">vendor</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist_exceptions/property"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-exceptions-property"><strong>property</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist_exceptions/property" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the names of the device udev properties.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist_exceptions/protocol"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-exceptions-protocol"><strong>protocol</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist_exceptions/protocol" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the transport protocol of the device, for example <code class="ansible-value docutils literal notranslate"><span class="pre">scsi:fcp</span></code> or <code class="ansible-value docutils literal notranslate"><span class="pre">nvme:tcp</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist_exceptions/vendor"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-exceptions-vendor"><strong>vendor</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist_exceptions/vendor" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device vendor. Written as a <code class="docutils literal notranslate"><span class="pre">device</span></code> subsection.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_blocklist_exceptions/wwid"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-blocklist-exceptions-wwid"><strong>wwid</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_blocklist_exceptions/wwid" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device WWID.</p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_defaults"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-defaults"><strong>multipath_defaults</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_defaults" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Other keywords for the <code class="docutils literal notranslate"><span class="pre">defaults</span></code> section, as a dictionary of keyword and value, for example <code class="docutils literal notranslate"><span class="pre">{polling_interval:</span> <span class="pre">10,</span> <span class="pre">no_path_retry:</span> <span class="pre">fail}</span></code>. Values must be strings, numbers or booleans; booleans are written as <code class="ansible-value docutils literal notranslate"><span class="pre">yes</span></code> and <code class="ansible-value docutils literal notranslate"><span class="pre">no</span></code>. Use <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-user-friendly-names"><span class="std std-ref"><span class="pre">multipath_user_friendly_names</span></span></a></strong></code> and <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-find-multipaths"><span class="std std-ref"><span class="pre">multipath_find_multipaths</span></span></a></strong></code> for those two keywords.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_devices"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-devices"><strong>multipath_devices</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_devices" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Entries for the <code class="docutils literal notranslate"><span class="pre">devices</span></code> section, which set the attributes of a storage array model. They override the multipath built-in settings for arrays with the same vendor and product.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_devices/product"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-devices-product"><strong>product</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_devices/product" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device product.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_devices/settings"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-devices-settings"><strong>settings</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_devices/settings" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Other <code class="docutils literal notranslate"><span class="pre">device</span></code> keywords, as a dictionary of keyword and value, for example <code class="docutils literal notranslate"><span class="pre">{path_grouping_policy:</span> <span class="pre">group_by_prio,</span> <span class="pre">no_path_retry:</span> <span class="pre">12}</span></code>. Values must be strings, numbers or booleans.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_devices/vendor"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-devices-vendor"><strong>vendor</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_devices/vendor" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Regular expression matched against the device vendor.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_enabled"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-enabled"><strong>multipath_enabled</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_enabled" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>When <code class="ansible-value docutils literal notranslate"><span class="pre">true</span></code>, install device-mapper-multipath, generate <code class="docutils literal notranslate"><span class="pre">/etc/multipath.conf</span></code>, and enable and start <code class="docutils literal notranslate"><span class="pre">multipathd</span></code>. When <code class="ansible-value docutils literal notranslate"><span class="pre">false</span></code>, stop and disable <code class="docutils literal notranslate"><span class="pre">multipathd</span></code> and <code class="docutils literal notranslate"><span class="pre">multipathd.socket</span></code>, and leave <code class="docutils literal notranslate"><span class="pre">/etc/multipath.conf</span></code> and the packages in place. Stopping <code class="docutils literal notranslate"><span class="pre">multipathd</span></code> does not remove existing multipath devices, but they are not created again at the next boot.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_find_multipaths"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-find-multipaths"><strong>multipath_find_multipaths</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_find_multipaths" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">any</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Value of <code class="docutils literal notranslate"><span class="pre">find_multipaths</span></code> in the <code class="docutils literal notranslate"><span class="pre">defaults</span></code> section, which controls which devices multipath takes over. One of <code class="ansible-value docutils literal notranslate"><span class="pre">yes</span></code>, <code class="ansible-value docutils literal notranslate"><span class="pre">no</span></code>, <code class="ansible-value docutils literal notranslate"><span class="pre">on</span></code>, <code class="ansible-value docutils literal notranslate"><span class="pre">off</span></code>, <code class="ansible-value docutils literal notranslate"><span class="pre">strict</span></code>, <code class="ansible-value docutils literal notranslate"><span class="pre">greedy</span></code> or <code class="ansible-value docutils literal notranslate"><span class="pre">smart</span></code>. The booleans <code class="ansible-value docutils literal notranslate"><span class="pre">true</span></code> and <code class="ansible-value docutils literal notranslate"><span class="pre">false</span></code> are written as <code class="ansible-value docutils literal notranslate"><span class="pre">yes</span></code> and <code class="ansible-value docutils literal notranslate"><span class="pre">no</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">&quot;yes&quot;</span></code></p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths"><strong>multipath_multipaths</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">list</span> / <span class="ansible-option-elements">elements=dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Entries for the <code class="docutils literal notranslate"><span class="pre">multipaths</span></code> section, which set the attributes of a single multipath device, identified by its WWID. Use <code class="docutils literal notranslate"><span class="pre">alias</span></code> to give the device a stable name in <code class="docutils literal notranslate"><span class="pre">/dev/mapper</span></code>.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">[]</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths/alias"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths-alias"><strong>alias</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths/alias" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Name of the multipath device, for example <code class="ansible-value docutils literal notranslate"><span class="pre">appdata</span></code> for <code class="docutils literal notranslate"><span class="pre">/dev/mapper/appdata</span></code>. Can contain letters, digits, and the characters <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">.</span></code> and <code class="docutils literal notranslate"><span class="pre">+</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths/settings"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths-settings"><strong>settings</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths/settings" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">dictionary</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>Other <code class="docutils literal notranslate"><span class="pre">multipath</span></code> keywords, as a dictionary of keyword and value, for example <code class="docutils literal notranslate"><span class="pre">{no_path_retry:</span> <span class="pre">queue}</span></code>. Values must be strings, numbers or booleans.</p>
+<p class="ansible-option-line"><strong class="ansible-option-default-bold">Default:</strong> <code class="ansible-option-default docutils literal notranslate"><span class="pre">{}</span></code></p>
+</div></td>
+</tr>
+<tr class="row-even"><td><div class="ansible-option-indent"></div><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_multipaths/wwid"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths-wwid"><strong>wwid</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_multipaths/wwid" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">string</span> / <span class="ansible-option-required">required</span></p>
+</div></td>
+<td><div class="ansible-option-indent-desc"></div><div class="ansible-option-cell"><p>WWID of the multipath device, as shown by <code class="docutils literal notranslate"><span class="pre">multipath</span> <span class="pre">-ll</span></code>.</p>
+</div></td>
+</tr>
+<tr class="row-odd"><td><div class="ansible-option-cell">
+<div class="ansibleOptionAnchor" id="parameter-main--multipath_user_friendly_names"></div><p class="ansible-option-title" id="ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-user-friendly-names"><strong>multipath_user_friendly_names</strong></p>
+<a class="ansibleOptionLink" href="#parameter-main--multipath_user_friendly_names" title="Permalink to this option"></a><p class="ansible-option-type-line"><span class="ansible-option-type">boolean</span></p>
+</div></td>
+<td><div class="ansible-option-cell"><p>Value of <code class="docutils literal notranslate"><span class="pre">user_friendly_names</span></code> in the <code class="docutils literal notranslate"><span class="pre">defaults</span></code> section. When <code class="ansible-value docutils literal notranslate"><span class="pre">true</span></code>, multipath devices without an alias are named <code class="docutils literal notranslate"><span class="pre">mpathN</span></code> instead of by their WWID. <code class="docutils literal notranslate"><span class="pre">mpathN</span></code> names can differ between hosts, so use <code class="ansible-option docutils literal notranslate"><strong><a class="reference internal" href="#ansible-collections-fedora-linux-system-roles-multipath-role-parameter-main-multipath-multipaths"><span class="std std-ref"><span class="pre">multipath_multipaths</span></span></a></strong></code> aliases for names that other roles and playbooks refer to.</p>
+<p class="ansible-option-line"><strong class="ansible-option-choices">Choices:</strong></p>
+<ul class="simple">
+<li><p><code class="ansible-option-choices-entry docutils literal notranslate"><span class="pre">false</span></code></p></li>
+<li><p><code class="ansible-option-default-bold docutils literal notranslate"><strong><span class="pre">true</span></strong></code> <span class="ansible-option-choices-default-mark">← (default)</span></p></li>
+</ul>
+</div></td>
+</tr>
+</tbody>
+</table>
+</section>
 <section id="attributes">
-<h3><a class="toc-backref" href="#id3" role="doc-backlink">Attributes</a><a class="headerlink" href="#attributes" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id4" role="doc-backlink">Attributes</a><a class="headerlink" href="#attributes" title="Link to this heading"></a></h3>
 <table class="longtable ansible-option-table docutils align-default" style="width: 100%">
 <thead>
 <tr class="row-odd"><th class="head"><p>Attribute</p></th>
@@ -757,17 +975,53 @@ tr .ansibleOptionLink {
 </tbody>
 </table>
 </section>
+<section id="notes">
+<h3><a class="toc-backref" href="#id5" role="doc-backlink">Notes</a><a class="headerlink" href="#notes" title="Link to this heading"></a></h3>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul class="simple">
+<li><p>The role replaces <code class="docutils literal notranslate"><span class="pre">/etc/multipath.conf</span></code> and keeps a timestamped backup of the previous file next to it. Files in <code class="docutils literal notranslate"><span class="pre">/etc/multipath/conf.d</span></code> are not changed, and multipath still reads them.</p></li>
+<li><p>After writing <code class="docutils literal notranslate"><span class="pre">/etc/multipath.conf</span></code>, the role runs <code class="docutils literal notranslate"><span class="pre">multipath</span> <span class="pre">-t</span></code> and fails if multipath reports an error in the file, for example an unknown keyword or an invalid value. In that case the previous file is restored and <code class="docutils literal notranslate"><span class="pre">multipathd</span></code> is not reloaded.</p></li>
+<li><p>The role reloads <code class="docutils literal notranslate"><span class="pre">multipathd</span></code> itself when the configuration changes, instead of with a handler, so that the new configuration is active before the next role in the play runs.</p></li>
+</ul>
+</div>
+</section>
 <section id="examples">
-<h3><a class="toc-backref" href="#id4" role="doc-backlink">Examples</a><a class="headerlink" href="#examples" title="Link to this heading"></a></h3>
-<div class="highlight-yaml+jinja notranslate"><div class="highlight"><pre><span></span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Configure multipath with the role defaults</span>
+<h3><a class="toc-backref" href="#id6" role="doc-backlink">Examples</a><a class="headerlink" href="#examples" title="Link to this heading"></a></h3>
+<div class="highlight-yaml+jinja notranslate"><div class="highlight"><pre><span></span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Name a SAN LUN and create a volume group on it</span>
 <span class="w">  </span><span class="nt">hosts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span>
-<span class="w">  </span><span class="nt">roles</span><span class="p">:</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">linux-system-roles.multipath</span>
+<span class="w">  </span><span class="nt">tasks</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Configure multipath</span>
+<span class="w">      </span><span class="nt">ansible.builtin.include_role</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fedora.linux_system_roles.multipath</span>
+<span class="w">      </span><span class="nt">vars</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">multipath_blocklist</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">devnode</span><span class="p">:</span><span class="w"> </span><span class="s">"^vd[a-z]"</span>
+<span class="w">        </span><span class="nt">multipath_devices</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">vendor</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NETAPP</span>
+<span class="w">            </span><span class="nt">product</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LUN</span>
+<span class="w">            </span><span class="nt">settings</span><span class="p">:</span>
+<span class="w">              </span><span class="nt">no_path_retry</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">12</span>
+<span class="w">        </span><span class="nt">multipath_multipaths</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">wwid</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3600a098038303053453f463045727a53</span>
+<span class="w">            </span><span class="nt">alias</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">appdata</span>
+
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Create a volume group on the multipath device</span>
+<span class="w">      </span><span class="nt">ansible.builtin.include_role</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fedora.linux_system_roles.storage</span>
+<span class="w">      </span><span class="nt">vars</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">storage_pools</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">app_vg</span>
+<span class="w">            </span><span class="nt">disks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">appdata</span><span class="p p-Indicator">]</span>
+<span class="w">            </span><span class="nt">volumes</span><span class="p">:</span>
+<span class="w">              </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data</span>
+<span class="w">                </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100g</span>
+<span class="w">                </span><span class="nt">mount_point</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/srv/app</span>
 </pre></div>
 </div>
 </section>
 <section id="authors">
-<h3><a class="toc-backref" href="#id5" role="doc-backlink">Authors</a><a class="headerlink" href="#authors" title="Link to this heading"></a></h3>
+<h3><a class="toc-backref" href="#id7" role="doc-backlink">Authors</a><a class="headerlink" href="#authors" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p>Todd Gill (&#64;trgill)</p></li>
 </ul>
