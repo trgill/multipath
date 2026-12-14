@@ -1,6 +1,6 @@
-# multipath role -- Configure device-mapper-multipath
+# multipath role - Configure device-mapper-multipath
 
-- [Entry point `main` -- Configure device-mapper-multipath](#entry-point-main----configure-device-mapper-multipath)
+- [Entry point `main` - Configure device-mapper-multipath](#entry-point-main---configure-device-mapper-multipath)
 
   - [Synopsis](#synopsis)
 
@@ -16,7 +16,7 @@
 
   - [Authors](#authors)
 
-## Entry point `main` -- Configure device-mapper-multipath
+## Entry point `main` - Configure device-mapper-multipath
 
 ### Synopsis
 
@@ -52,8 +52,10 @@
 | **multipath_enabled** *boolean*                                 | When `true`, install device-mapper-multipath, generate `/etc/multipath.conf`, and enable and start `multipathd`. When `false`, stop and disable `multipathd` and `multipathd.socket`, and leave `/etc/multipath.conf` and the packages in place. Stopping `multipathd` does not remove existing multipath devices, but they are not created again at the next boot. **Choices:** `false`, `true` (default) |
 | **multipath_find_multipaths** *any*                             | Value of `find_multipaths` in the `defaults` section, which controls which devices multipath takes over. One of `yes`, `no`, `on`, `off`, `strict`, `greedy` or `smart`. The booleans `true` and `false` are written as `yes` and `no`. **Default:** `"yes"` |
 | **multipath_initramfs_update** *string*                         | When to rebuild the initramfs of all installed kernels after `/etc/multipath.conf` changes, so that multipath devices that are set up during early boot use the new configuration. `auto` rebuilds it only if the initramfs of the running kernel includes the dracut `multipath` module, which is the case when the root filesystem or another device needed at boot is on multipath. `always` rebuilds it on every configuration change, and `never` does not rebuild it. The initramfs is not rebuilt on ostree systems. **Choices:** `"auto"` (default), `"always"`, `"never"` |
+| **multipath_min_active_paths** *integer*                        | Minimum number of active paths that each multipath device must have when the role finishes. The role fails, and lists the devices with too few active paths and their inactive paths, if a device has fewer. A path is active when its device-mapper state is `active`, which includes standby (`ghost`) paths of ALUA arrays. Use `min_active_paths` in **`multipath_multipaths`** to set a different minimum for a device. `0` disables the check. The check also runs in check mode, so a scheduled check mode run of the role reports degraded devices without changing anything. It reports the state when the role runs; it does not monitor the paths afterwards. **Default:** `0` |
 | **multipath_multipaths** *list / elements=dictionary*           | Entries for the `multipaths` section, which set the attributes of a single multipath device, identified by its WWID. Use `alias` to give the device a stable name in `/dev/mapper`. **Default:** `[]` |
 | - **alias** *string*                                            | Name of the multipath device, for example `appdata` for `/dev/mapper/appdata`. Can contain letters, digits, and the characters `_`, `-`, `.` and `+`. |
+| - **min_active_paths** *integer*                                | Minimum number of active paths for this multipath device. Overrides **`multipath_min_active_paths`** for this WWID, for example to require more paths for a database LUN, or `0` to not check this device. It is not written to `/etc/multipath.conf`. |
 | - **settings** *dictionary*                                     | Other `multipath` keywords, as a dictionary of keyword and value, for example `{no_path_retry: queue}`. Values must be strings, numbers or booleans. **Default:** `{}` |
 | - **wwid** *string / required*                                  | WWID of the multipath device, as shown by `multipath -ll`. |
 | **multipath_user_friendly_names** *boolean*                     | Value of `user_friendly_names` in the `defaults` section. When `true`, multipath devices without an alias are named `mpathN` instead of by their WWID. `mpathN` names can differ between hosts, so use **`multipath_multipaths`** aliases for names that other roles and playbooks refer to. **Choices:** `false`, `true` (default) |
@@ -75,6 +77,8 @@
 - After writing `/etc/multipath.conf`, the role runs `multipath -t` and fails if multipath reports an error in the file, for example an unknown keyword or an invalid value. In that case the previous file is restored and `multipathd` is not reloaded.
 
 - The role reloads `multipathd` itself when the configuration changes, instead of with a handler, so that the new configuration is active before the next role in the play runs.
+
+- The role is not a monitoring agent. **`multipath_min_active_paths`** and the `paths` in `multipath_maps` report the paths when the role runs. `multipathd` logs path failures to the journal as they happen, for example `checker failed path` and `remaining active paths`, so to be alerted between runs, forward these messages to a central log server, for example with the `logging` role, and alert on them there.
 
 ### Examples
 
@@ -110,6 +114,42 @@
               - name: data
                 size: 100g
                 mount_point: /srv/app
+
+# Run this play on a schedule, for example in check mode, to find the
+# hosts with degraded multipath devices.  Forward the multipathd
+# messages to a central log server to be alerted between runs.
+- name: Check that every multipath device has all of its paths
+  hosts: san_hosts
+  tasks:
+    - name: Check the multipath paths
+      ansible.builtin.include_role:
+        name: fedora.linux_system_roles.multipath
+      vars:
+        multipath_min_active_paths: 4
+        multipath_multipaths:
+          - wwid: 3600a098038303053453f463045727a53
+            alias: appdata
+          - wwid: 3600a098038303053453f463045727a54
+            alias: bootlun
+            min_active_paths: 2
+
+    - name: Forward the system log, including multipathd, to a log server
+      ansible.builtin.include_role:
+        name: fedora.linux_system_roles.logging
+      vars:
+        logging_inputs:
+          - name: system_input
+            type: basics
+        logging_outputs:
+          - name: remote_output
+            type: remote
+            target: logs.example.com
+            port: 514
+            protocol: tcp
+        logging_flows:
+          - name: multipath_flow
+            inputs: [system_input]
+            outputs: [remote_output]
 ```
 
 ### Return Variables
@@ -118,7 +158,7 @@ The following variables are set by this role:
 
 | Key                                         | Description |
 | ------------------------------------------- | --- |
-| **multipath_maps** *list / elements=string* | The multipath devices that exist when the role finishes, as a list of dictionaries with the keys `name`, the device name in `/dev/mapper`; `wwid`; and `dm`, the device-mapper device, for example `dm-3`. Empty when **`multipath_enabled`** is `false`. **Returned:** always **Sample:** `[{"dm": "dm-3", "name": "appdata", "wwid": "3600a098038303053453f463045727a53"}]` |
+| **multipath_maps** *list / elements=string* | The multipath devices that exist when the role finishes, as a list of dictionaries with the keys `name`, the device name in `/dev/mapper`; `wwid`; `dm`, the device-mapper device, for example `dm-3`; `paths`; and `active_paths`, the number of paths whose `dm_state` is `active`. `paths` lists the paths of the device, as dictionaries with the keys `dev`, the path device, for example `sdc`; `dm_state`, the device-mapper state, `active` or `failed`; `dev_state`, the SCSI device state, for example `running` or `offline`; and `checker_state`, the state reported by the path checker, for example `ready`, `ghost` or `faulty`. A path that is removed from the system, for example after a cable is pulled and the SCSI device is deleted, is not listed, so compare `active_paths` with the number of paths you expect, or set **`multipath_min_active_paths`**. Empty when **`multipath_enabled`** is `false`. **Returned:** always **Sample:** `[{"active_paths": 1, "dm": "dm-3", "name": "appdata", "paths": [{"checker_state": "ready", "dev": "sdc", "dev_state": "running", "dm_state": "active"}, {"checker_state": "faulty", "dev": "sdd", "dev_state": "offline", "dm_state": "failed"}], "wwid": "3600a098038303053453f463045727a53"}]` |
 
 ### Authors
 

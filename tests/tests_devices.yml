@@ -7,6 +7,7 @@
   hosts: all
   vars:
     __test_alias: lsr_test_mpath
+    __test_failed_dev: "{{ __test_scsi_debug_disks[0] | basename }}"
   tasks:
     - name: Run test in a block to clean up in always
       block:
@@ -52,6 +53,127 @@
               {{ __test_alias }} does not have two paths:
               {{ __test_multipath_ll.stdout }}
 
+        - name: Verify multipath_maps reports two active paths
+          ansible.builtin.assert:
+            that:
+              - __test_map.active_paths == 2
+              - __test_map.paths | map(attribute='dev') | sort | list ==
+                __test_scsi_debug_disks | map('basename') | sort | list
+              - __test_map.paths | selectattr('dm_state', 'eq', 'active') |
+                list | length == 2
+              - __test_map.paths | selectattr('dev_state', 'eq', 'running') |
+                list | length == 2
+            fail_msg: >-
+              {{ __test_alias }} does not have two active paths
+              {{ __test_scsi_debug_disks }}: {{ __test_map }}
+          vars:
+            __test_map: >-
+              {{ multipath_maps | selectattr('name', 'eq', __test_alias) |
+                 first }}
+
+        - name: Run the role and require two active paths
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_multipaths:
+              - wwid: "{{ __test_scsi_debug_wwid }}"
+                alias: "{{ __test_alias }}"
+            multipath_min_active_paths: 2
+
+        - name: Take the first path offline
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              echo offline > /sys/block/{{ __test_failed_dev }}/device/state
+            executable: /bin/bash
+          changed_when: true
+
+        - name: Wait for multipathd to fail the offline path
+          ansible.builtin.command: >-
+            multipathd show paths raw format "%d %t"
+          register: __test_paths
+          changed_when: false
+          until: >-
+            (__test_failed_dev ~ ' failed') in __test_paths.stdout_lines
+          retries: 30
+          delay: 2
+
+        - name: Run the role and expect it to report the failed path
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: >-
+              {{ __test_alias }} ({{ __test_scsi_debug_wwid }}) has 1 active
+              paths, requires 2, inactive: {{ __test_failed_dev }}
+            multipath_multipaths:
+              - wwid: "{{ __test_scsi_debug_wwid }}"
+                alias: "{{ __test_alias }}"
+            multipath_min_active_paths: 2
+
+        - name: Run the role in check mode and expect it to report the path
+          include_tasks:
+            file: tasks/run_role_expect_failure.yml
+            apply:
+              check_mode: true
+          vars:
+            __expected_error: >-
+              {{ __test_alias }} ({{ __test_scsi_debug_wwid }}) has 1 active
+              paths, requires 2, inactive: {{ __test_failed_dev }}
+            multipath_multipaths:
+              - wwid: "{{ __test_scsi_debug_wwid }}"
+                alias: "{{ __test_alias }}"
+            multipath_min_active_paths: 2
+
+        - name: Run the role with a lower minimum for the device
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_multipaths:
+              - wwid: "{{ __test_scsi_debug_wwid }}"
+                alias: "{{ __test_alias }}"
+                min_active_paths: 1
+            multipath_min_active_paths: 2
+
+        - name: Verify multipath_maps reports the failed path
+          ansible.builtin.assert:
+            that:
+              - __test_map.active_paths == 1
+              - __test_failed.dm_state == 'failed'
+              - __test_failed.dev_state == 'offline'
+            fail_msg: >-
+              multipath_maps does not report {{ __test_failed_dev }} as
+              failed and offline: {{ __test_map }}
+          vars:
+            __test_map: >-
+              {{ multipath_maps | selectattr('name', 'eq', __test_alias) |
+                 first }}
+            __test_failed: >-
+              {{ __test_map.paths | selectattr('dev', 'eq',
+                 __test_failed_dev) | first }}
+
+        - name: Bring the path back online
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              echo running > /sys/block/{{ __test_failed_dev }}/device/state
+            executable: /bin/bash
+          changed_when: true
+
+        - name: Wait for multipathd to reinstate the path
+          ansible.builtin.command: >-
+            multipathd show paths raw format "%d %t"
+          register: __test_paths
+          changed_when: false
+          until: >-
+            (__test_failed_dev ~ ' active') in __test_paths.stdout_lines
+          retries: 30
+          delay: 2
+
+        - name: Run the role and require two active paths again
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_multipaths:
+              - wwid: "{{ __test_scsi_debug_wwid }}"
+                alias: "{{ __test_alias }}"
+            multipath_min_active_paths: 2
+
         - name: Run the role and wait for a device that does not exist
           include_tasks: tasks/run_role_expect_failure.yml
           vars:
@@ -64,6 +186,17 @@
             multipath_wait_timeout: 3
 
       always:
+        - name: Bring the offline path back online
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              echo running > /sys/block/{{ __test_failed_dev }}/device/state
+            executable: /bin/bash
+          changed_when: true
+          failed_when: false
+          when: __test_scsi_debug_disks is defined
+          tags: tests::cleanup
+
         - name: Clean up
           include_tasks: tasks/cleanup.yml
           tags: tests::cleanup

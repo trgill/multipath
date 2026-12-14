@@ -18,14 +18,32 @@ notes:
     The role reloads C(multipathd) itself when the configuration changes,
     instead of with a handler, so that the new configuration is active
     before the next role in the play runs.
+  - >
+    The role is not a monitoring agent. O(multipath_min_active_paths) and
+    the C(paths) in C(multipath_maps) report the paths when the role runs.
+    C(multipathd) logs path failures to the journal as they happen, for
+    example C(checker failed path) and C(remaining active paths), so to be
+    alerted between runs, forward these messages to a central log server,
+    for example with the C(logging) role, and alert on them there.
 
 return:
   multipath_maps:
     description:
       - The multipath devices that exist when the role finishes, as a list
         of dictionaries with the keys C(name), the device name in
-        C(/dev/mapper); C(wwid); and C(dm), the device-mapper device, for
-        example V(dm-3).
+        C(/dev/mapper); C(wwid); C(dm), the device-mapper device, for
+        example V(dm-3); C(paths); and C(active_paths), the number of paths
+        whose C(dm_state) is V(active).
+      - C(paths) lists the paths of the device, as dictionaries with the
+        keys C(dev), the path device, for example V(sdc); C(dm_state), the
+        device-mapper state, V(active) or V(failed); C(dev_state), the SCSI
+        device state, for example V(running) or V(offline); and
+        C(checker_state), the state reported by the path checker, for
+        example V(ready), V(ghost) or V(faulty).
+      - A path that is removed from the system, for example after a
+        cable is pulled and the SCSI device is deleted, is not listed, so
+        compare C(active_paths) with the number of paths you expect, or
+        set O(multipath_min_active_paths).
       - Empty when O(multipath_enabled) is V(false).
     type: list
     returned: always
@@ -33,3 +51,13 @@ return:
       - name: appdata
         wwid: 3600a098038303053453f463045727a53
         dm: dm-3
+        active_paths: 1
+        paths:
+          - dev: sdc
+            dm_state: active
+            dev_state: running
+            checker_state: ready
+          - dev: sdd
+            dm_state: failed
+            dev_state: offline
+            checker_state: faulty

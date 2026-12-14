@@ -31,3 +31,8 @@ multipath_initramfs_update: auto
 # wait, in seconds
 multipath_wait_for_devices: []
 multipath_wait_timeout: 60
+
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Fail when a multipath device has fewer active paths than this; 0 disables
+# the check
+multipath_min_active_paths: 0

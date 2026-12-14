@@ -189,6 +189,14 @@ argument_specs:
               Other C(multipath) keywords, as a dictionary of keyword and
               value, for example C({no_path_retry: queue}). Values must be
               strings, numbers or booleans.
+          min_active_paths:
+            type: int
+            description: >-
+              Minimum number of active paths for this multipath device.
+              Overrides O(multipath_min_active_paths) for this WWID, for
+              example to require more paths for a database LUN, or V(0) to
+              not check this device. It is not written to
+              C(/etc/multipath.conf).
 
       multipath_initramfs_update:
         type: str
@@ -226,6 +234,22 @@ argument_specs:
         description: >-
           How long to wait for each device in O(multipath_wait_for_devices),
           in seconds.
+
+      multipath_min_active_paths:
+        type: int
+        default: 0
+        description: >-
+          Minimum number of active paths that each multipath device must
+          have when the role finishes. The role fails, and lists the devices
+          with too few active paths and their inactive paths, if a device
+          has fewer. A path is active when its device-mapper state is
+          V(active), which includes standby (C(ghost)) paths of ALUA
+          arrays. Use C(min_active_paths) in O(multipath_multipaths) to set
+          a different minimum for a device. V(0) disables the check.
+          The check also runs in check mode, so a scheduled check mode run
+          of the role reports degraded devices without changing anything.
+          It reports the state when the role runs; it does not monitor the
+          paths afterwards.
     examples: |
       - name: Name a SAN LUN and create a volume group on it
         hosts: all
@@ -258,3 +282,39 @@ argument_specs:
                     - name: data
                       size: 100g
                       mount_point: /srv/app
+
+      # Run this play on a schedule, for example in check mode, to find the
+      # hosts with degraded multipath devices.  Forward the multipathd
+      # messages to a central log server to be alerted between runs.
+      - name: Check that every multipath device has all of its paths
+        hosts: san_hosts
+        tasks:
+          - name: Check the multipath paths
+            ansible.builtin.include_role:
+              name: fedora.linux_system_roles.multipath
+            vars:
+              multipath_min_active_paths: 4
+              multipath_multipaths:
+                - wwid: 3600a098038303053453f463045727a53
+                  alias: appdata
+                - wwid: 3600a098038303053453f463045727a54
+                  alias: bootlun
+                  min_active_paths: 2
+
+          - name: Forward the system log, including multipathd, to a log server
+            ansible.builtin.include_role:
+              name: fedora.linux_system_roles.logging
+            vars:
+              logging_inputs:
+                - name: system_input
+                  type: basics
+              logging_outputs:
+                - name: remote_output
+                  type: remote
+                  target: logs.example.com
+                  port: 514
+                  protocol: tcp
+              logging_flows:
+                - name: multipath_flow
+                  inputs: [system_input]
+                  outputs: [remote_output]

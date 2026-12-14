@@ -19,6 +19,14 @@ __multipath_conf_path: /etc/multipath.conf
 # section: foo", "... invalid value for no_path_retry: ..." and
 # "missing '}' at end of /etc/multipath.conf"
 __multipath_conf_error_regex: "line [0-9]+, |missing '[{}]'"
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# whether the role checks the number of active paths of each multipath
+# device, because multipath_min_active_paths or a min_active_paths in
+# multipath_multipaths is set
+__multipath_check_paths: >-
+  {{ multipath_min_active_paths | int > 0
+     or multipath_multipaths | selectattr('min_active_paths', 'defined')
+     | rejectattr('min_active_paths', 'none') | list | length > 0 }}
 # the keywords that select devices in multipath_blocklist and
 # multipath_blocklist_exceptions entries
 __multipath_blocklist_match_keys:

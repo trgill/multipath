@@ -144,6 +144,19 @@
       multipath_wait_timeout must be a positive integer,
       got {{ multipath_wait_timeout }}
 
+- name: Assert the minimum numbers of active paths are not negative
+  ansible.builtin.assert:
+    that:
+      - multipath_min_active_paths | int >= 0
+      - >-
+        multipath_multipaths | selectattr('min_active_paths', 'defined')
+        | rejectattr('min_active_paths', 'none')
+        | map(attribute='min_active_paths') | map('int')
+        | select('lt', 0) | list | length == 0
+    fail_msg: >-
+      multipath_min_active_paths and the min_active_paths of
+      multipath_multipaths entries must not be negative
+
 - name: Assert multipath_wait_for_devices contains device names
   ansible.builtin.assert:
     that:
