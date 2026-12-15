@@ -27,8 +27,27 @@
           {{ not (ansible_check_mode and
                   __multipath_packages_result is changed) }}
 
-    - name: Generate and check {{ __multipath_conf_path }}
+    - name: Read the multipath conf.d files that already exist
+      ansible.builtin.import_tasks: conf_d_precheck.yml
+
+    - name: Generate and check the multipath configuration
       block:
+        # multipath -t exits 0 even when the configuration has errors, and
+        # errors in the conf.d files never change its exit code at all, so
+        # record the errors the configuration already has before this run
+        # changes anything; the failure message below separates them from
+        # the errors this run causes, and the report task below fails when
+        # the role changed nothing but the configuration has errors.
+        - name: Get the errors in the current multipath configuration
+          ansible.builtin.command: multipath -t
+          register: __multipath_conf_baseline
+          changed_when: false
+          failed_when: false
+          when:
+            - multipath_conf_d | length > 0
+            - __multipath_installed | bool
+            - not ansible_check_mode
+
         - name: Generate {{ __multipath_conf_path }}
           ansible.builtin.template:
             src: multipath.conf.j2
@@ -39,9 +58,36 @@
             backup: true
           register: __multipath_conf_result
 
+        - name: Generate the multipath conf.d files
+          ansible.builtin.import_tasks: conf_d.yml
+
+        # Runs before the check below, so that the check sees the exact
+        # configuration the run is about to activate: multipath parses every
+        # file on its own, so removing a file cannot introduce an error in
+        # the remaining ones, but it can remove one.
+        - name: Remove the multipath conf.d files with state absent
+          ansible.builtin.import_tasks: conf_d_remove.yml
+
+        - name: Set whether this run changed a configuration file
+          ansible.builtin.set_fact:
+            __multipath_written_changed: >-
+              {{ [__multipath_conf_result | d({}),
+                  __multipath_conf_d_dir_result | d({}),
+                  __multipath_conf_d_result | d({})]
+                 | select('changed') | list | length > 0 }}
+
+        - name: Set whether this run changed the multipath configuration
+          ansible.builtin.set_fact:
+            __multipath_config_changed: >-
+              {{ __multipath_written_changed | d(false) | bool
+                 or (__multipath_conf_d_removed_result | d({})) is changed }}
+
         # multipath has no option to read another configuration file, and it
-        # exits 0 even when the configuration has errors, so check the file
-        # after it is written and look for the errors multipath reports.
+        # exits 0 even when the configuration has errors, so check the
+        # configuration after it is written and look for the errors multipath
+        # reports; this covers /etc/multipath.conf and the conf.d files
+        # together, because multipath -t reads them all, in the state the
+        # run is about to activate, after the removals above.
         - name: Check the generated configuration for errors
           ansible.builtin.command: multipath -t
           register: __multipath_conf_check
@@ -50,7 +96,7 @@
             __multipath_conf_check.rc != 0 or
             __multipath_conf_check.stderr is search(__multipath_conf_error_regex)
           when:
-            - __multipath_conf_result is changed
+            - __multipath_config_changed | bool
             - __multipath_installed | bool
             - not ansible_check_mode
 
@@ -76,14 +122,114 @@
             - __multipath_conf_result is changed
             - __multipath_conf_result.backup_file is not defined
 
+        - name: Restore the previous multipath conf.d files
+          ansible.builtin.copy:
+            content: "{{ item.2.content | b64decode }}"
+            dest: "{{ __multipath_conf_d_dir }}/{{ item.0.name }}"
+            # the owner, group and mode the precheck stat recorded, so the
+            # rollback also restores the metadata of a foreign file
+            owner: "{{ item.1.stat.uid }}"
+            group: "{{ item.1.stat.gid }}"
+            mode: "{{ item.1.stat.mode }}"
+          # loop.index0 is not available in when, so the stat and content
+          # results are zipped into the loop items instead
+          loop: >-
+            {{ __multipath_conf_d_present | d([])
+               | zip(__multipath_conf_d_present_stat.results | d([]),
+                     __multipath_conf_d_content.results | d([])) | list }}
+          loop_control:
+            label: "{{ item.0.name }}"
+          when:
+            - item.1.stat.exists | d(false)
+            - not (item.2.skipped | d(false))
+
+        - name: Restore the multipath conf.d files this run removed
+          ansible.builtin.copy:
+            content: "{{ item.2.content | b64decode }}"
+            dest: "{{ __multipath_conf_d_dir }}/{{ item.0.name }}"
+            owner: "{{ item.1.stat.uid }}"
+            group: "{{ item.1.stat.gid }}"
+            mode: "{{ item.1.stat.mode }}"
+          loop: >-
+            {{ __multipath_conf_d_absent | d([])
+               | zip(__multipath_conf_d_absent_stat.results | d([]),
+                     __multipath_conf_d_absent_content.results | d([])) | list }}
+          loop_control:
+            label: "{{ item.0.name }}"
+          when:
+            - item.1.stat.exists | d(false)
+            - not (item.2.skipped | d(false))
+
+        - name: Remove the new multipath conf.d files
+          ansible.builtin.file:
+            path: "{{ __multipath_conf_d_dir }}/{{ item.0.name }}"
+            state: absent
+          loop: >-
+            {{ __multipath_conf_d_present | d([])
+               | zip(__multipath_conf_d_present_stat.results | d([])) | list }}
+          loop_control:
+            label: "{{ item.0.name }}"
+          when: item.1.stat is defined and not (item.1.stat.exists | d(false))
+
+        # the directory cannot have held any files before this run if this
+        # run created it, so removing it restores the previous state.
+        # A handler would not run after this failure.
+        - name: Remove the multipath conf.d directory this run created  # noqa: no-handler
+          ansible.builtin.file:
+            path: "{{ __multipath_conf_d_dir }}"
+            state: absent
+          when: (__multipath_conf_d_dir_result | d({})) is changed
+
         - name: Report the error in the generated configuration
           ansible.builtin.fail:
-            msg: >-
-              The generated {{ __multipath_conf_path }} is not valid, so the
-              previous file was restored and multipathd was not reloaded:
-              {{ __multipath_conf_check.stderr_lines | d([]) |
-                 select('search', __multipath_conf_error_regex) | list |
-                 join('; ') or ansible_failed_result.msg | d('') }}
+            msg: "{{ __multipath_conf_fail_msg }}"
+          vars:
+            # multipath prefixes each message with a wall-clock timestamp,
+            # which differs between the baseline and the check run, so
+            # strip it before matching and comparing the messages
+            __multipath_conf_baseline_errors: >-
+              {{ __multipath_conf_baseline.stderr_lines | d([])
+                 | map('regex_replace', '^[0-9.]+ \| ', '')
+                 | select('search', __multipath_conf_error_regex) | list }}
+            __new_conf_errors: >-
+              {{ __multipath_conf_check.stderr_lines | d([])
+                 | map('regex_replace', '^[0-9.]+ \| ', '')
+                 | select('search', __multipath_conf_error_regex)
+                 | reject('in', __multipath_conf_baseline_errors) | list }}
+            __multipath_conf_fail_msg: >-
+              {{ 'The multipath configuration is not valid, so the files
+              this run changed were restored and multipathd was not
+              reloaded: ' ~
+              (__new_conf_errors | join('; ') or
+              ansible_failed_result.msg | d(''))
+              ~ ((__multipath_conf_baseline_errors | length > 0) |
+              ternary(
+              '. Pre-existing errors in files this run did not
+              change: ' ~
+              (__multipath_conf_baseline_errors | join('; ')),
+              '')) }}
+
+    # multipath -t exits 0 even when a conf.d file has errors, so a run
+    # that changes nothing would otherwise silently ignore them, and
+    # multipath would keep using a partially applied configuration.
+    - name: Report errors in files this run did not change
+      ansible.builtin.fail:
+        msg: >-
+          The multipath configuration has errors in files this run did
+          not change, so multipath is using a partially applied
+          configuration; fix or remove the files named in the errors:
+          {{ __multipath_conf_baseline_errors | join('; ') }}
+      when:
+        - multipath_conf_d | length > 0
+        - not __multipath_config_changed | bool
+        - __multipath_conf_baseline_errors | length > 0
+      vars:
+        # the timestamp multipath prefixes each message with is stripped
+        # so only the error messages themselves are reported
+        __multipath_conf_baseline_errors: >-
+          {{ __multipath_conf_baseline.stderr_lines | d([])
+             | map('regex_replace', '^[0-9.]+ \| ', '')
+             | select('search', __multipath_conf_error_regex) | list }}
 
     - name: Ensure multipathd is enabled and started
       ansible.builtin.service:
@@ -102,7 +248,7 @@
       ansible.builtin.import_tasks: initramfs.yml
       when:
         - __multipath_installed | bool
-        - __multipath_conf_result is changed
+        - __multipath_config_changed | bool
         - multipath_initramfs_update != 'never'
         - not __multipath_is_ostree | d(false)
 
@@ -117,7 +263,7 @@
       register: __multipath_reload_result
       when:
         - __multipath_installed | bool
-        - __multipath_conf_result is changed
+        - __multipath_config_changed | bool
 
 - name: Stop and disable multipath
   when: not multipath_enabled | bool
@@ -261,6 +407,9 @@
     __multipath_changed: >-
       {{ [__multipath_packages_result | d({}),
           __multipath_conf_result | d({}),
+          __multipath_conf_d_dir_result | d({}),
+          __multipath_conf_d_result | d({}),
+          __multipath_conf_d_removed_result | d({}),
           __multipath_services_result | d({}),
           __multipath_reload_result | d({}),
           __multipath_initramfs_result | d({}),

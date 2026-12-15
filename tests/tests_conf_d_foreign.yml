@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Test foreign files in the multipath conf.d directory
+  hosts: all
+  vars:
+    __test_name: 10-foreign.conf
+    __test_foreign_file_content: |
+      # foreign file, not written by the role
+  tasks:
+    - name: Run test in a block to clean up in always
+      block:
+        - name: Create the conf.d directory
+          ansible.builtin.file:
+            path: /etc/multipath/conf.d
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Create a foreign conf.d file
+          ansible.builtin.copy:
+            content: "{{ __test_foreign_file_content }}"
+            dest: /etc/multipath/conf.d/{{ __test_name }}
+            owner: root
+            group: root
+            mode: "0644"
+
+        # Taking over a foreign file with state present matches what the
+        # role does with a foreign /etc/multipath.conf: it overwrites it.
+        - name: Run the role that takes over the foreign file
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d:
+              - name: "{{ __test_name }}"
+                defaults:
+                  polling_interval: 9
+
+        - name: Verify the role reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: Taking over the foreign file did not report a change
+
+        - name: Read the taken over file
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/{{ __test_name }}
+          register: __test_taken_over
+
+        - name: Verify the file now belongs to the role
+          ansible.builtin.assert:
+            that:
+              - >-
+                'system_role:multipath' in
+                (__test_taken_over.content | b64decode)
+              - >-
+                'polling_interval 9' in
+                (__test_taken_over.content | b64decode)
+            fail_msg: >-
+              {{ __test_name }} was not taken over:
+              {{ __test_taken_over.content | b64decode }}
+
+        - name: Create another foreign conf.d file
+          ansible.builtin.copy:
+            content: "{{ __test_foreign_file_content }}"
+            dest: /etc/multipath/conf.d/20-other.conf
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Run the role that would remove the foreign file
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: was not written by this role
+            multipath_conf_d:
+              - name: "{{ __test_name }}"
+                defaults:
+                  polling_interval: 9
+              - name: 20-other.conf
+                state: absent
+
+        - name: Read the foreign file the role refused to remove
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/20-other.conf
+          register: __test_kept
+
+        - name: Verify the foreign file was kept
+          ansible.builtin.assert:
+            that: >-
+              (__test_kept.content | b64decode) == __test_foreign_file_content
+            fail_msg: The role removed or changed the foreign conf.d file
+
+        - name: Run the removal in check mode
+          include_tasks:
+            file: tasks/run_role_expect_failure.yml
+            apply:
+              check_mode: true
+          vars:
+            __expected_error: was not written by this role
+            multipath_conf_d:
+              - name: 20-other.conf
+                state: absent
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup

@@ -1,0 +1,53 @@
+{{ ansible_managed | comment }}
+{{ __multipath_fingerprint | comment(prefix="", postfix="") }}
+{# SPDX-License-Identifier: MIT #}
+{# Assisted by Claude Code using model(s) Claude Opus 5.5 #}
+{#
+  A drop-in file in /etc/multipath/conf.d.  multipath reads these files in
+  lexical order after /etc/multipath.conf, and the last occurrence of a
+  keyword wins, so this file can override settings of /etc/multipath.conf
+  and of drop-in files that sort before it.  tasks/main.yml sets entry to
+  the multipath_conf_d list entry this file is rendered from.
+#}
+{% from 'multipath.conf.macros.j2' import value, blocklist_section with context %}
+{% if (entry.defaults | d({}, true)) | length > 0 %}
+defaults {
+{%   for key, val in entry.defaults | dictsort %}
+    {{ key }} {{ value(val) }}
+{%   endfor %}
+}
+{% endif %}
+{% if (entry.blocklist | d([], true)) | length > 0 %}
+{{ blocklist_section('blacklist', entry.blocklist) }}{# wokeignore:rule=blacklist #}
+{%- endif %}
+{% if (entry.blocklist_exceptions | d([], true)) | length > 0 %}
+{{ blocklist_section('blacklist_exceptions', entry.blocklist_exceptions) }}{# wokeignore:rule=blacklist #}
+{%- endif %}
+{% if (entry.devices | d([], true)) | length > 0 %}
+devices {
+{%   for dev in entry.devices %}
+    device {
+        vendor {{ value(dev.vendor) }}
+        product {{ value(dev.product) }}
+{%     for key, val in (dev.settings | d({}, true)) | dictsort %}
+        {{ key }} {{ value(val) }}
+{%     endfor %}
+    }
+{%   endfor %}
+}
+{% endif %}
+{% if (entry.multipaths | d([], true)) | length > 0 %}
+multipaths {
+{%   for mp in entry.multipaths %}
+    multipath {
+        wwid {{ value(mp.wwid) }}
+{%     if mp.alias | d(none) is not none %}
+        alias {{ value(mp.alias) }}
+{%     endif %}
+{%     for key, val in (mp.settings | d({}, true)) | dictsort %}
+        {{ key }} {{ value(val) }}
+{%     endfor %}
+    }
+{%   endfor %}
+}
+{% endif %}

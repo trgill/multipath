@@ -6,8 +6,13 @@
   tasks:
     - name: Run test in a block to clean up in always
       block:
-        - name: Run the role to enable multipath
+        - name: Run the role to enable multipath with a conf.d file
           include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d:
+              - name: 10-disable-test.conf
+                defaults:
+                  polling_interval: 9
 
         - name: Run the role to disable multipath
           include_tasks: tasks/run_role_with_clear_facts.yml
@@ -56,6 +61,16 @@
           ansible.builtin.assert:
             that: __test_conf_stat.stat.exists
             fail_msg: Disabling multipath removed /etc/multipath.conf
+
+        - name: Check that the multipath conf.d file was kept
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/10-disable-test.conf
+          register: __test_conf_d_stat
+
+        - name: Verify the multipath conf.d file was kept
+          ansible.builtin.assert:
+            that: __test_conf_d_stat.stat.exists
+            fail_msg: Disabling multipath removed the conf.d file
 
         - name: Run the role to disable multipath again
           include_tasks: tasks/run_role_with_clear_facts.yml

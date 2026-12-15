@@ -7,13 +7,28 @@
 notes:
   - >
     The role replaces C(/etc/multipath.conf) and keeps a timestamped backup
-    of the previous file next to it. Files in C(/etc/multipath/conf.d) are
-    not changed, and multipath still reads them.
+    of the previous file next to it. When O(multipath_conf_d) is set, the
+    role also writes the drop-in files it names in C(/etc/multipath/conf.d),
+    stamped with its fingerprint. It never changes or removes other files
+    in the directory, but multipath reads them, so they can override the
+    role's settings.
   - >
-    After writing C(/etc/multipath.conf), the role runs C(multipath -t) and
-    fails if multipath reports an error in the file, for example an unknown
-    keyword or an invalid value. In that case the previous file is restored
-    and C(multipathd) is not reloaded.
+    After writing the files, the role runs C(multipath -t), which reads
+    C(/etc/multipath.conf) together with the files in
+    C(/etc/multipath/conf.d), and fails when multipath reports an error,
+    for example an unknown keyword or an invalid value. Errors in the
+    conf.d files do not make C(multipath -t) exit with a nonzero status,
+    so the role checks its output for the error messages instead. In that
+    case all files the run changed are restored and C(multipathd) is not
+    reloaded. When O(multipath_conf_d) is set and a run changes nothing,
+    the role also fails when C(multipath -t) reports errors in files the
+    role did not change, because multipath then silently uses a partially
+    applied configuration.
+  - >
+    The role rebuilds the initramfs when the configuration changes,
+    because dracut copies C(/etc/multipath.conf) and the conf.d directory
+    into the initramfs on all supported platforms. The initramfs is not
+    rebuilt on ostree systems.
   - >
     The role reloads C(multipathd) itself when the configuration changes,
     instead of with a handler, so that the new configuration is active

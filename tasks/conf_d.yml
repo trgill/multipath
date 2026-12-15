@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Write the multipath conf.d files that multipath_conf_d lists with state
+# present (the default).  This runs inside the block that checks the
+# configuration with "multipath -t": when the check fails, the rescue
+# block in tasks/main.yml restores the content that tasks/conf_d_precheck.yml
+# read before this run.
+---
+- name: Create the multipath conf.d directory
+  ansible.builtin.file:
+    path: "{{ __multipath_conf_d_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  # the device-mapper-multipath package does not ship the directory
+  when: __multipath_conf_d_present | length > 0
+  register: __multipath_conf_d_dir_result
+
+- name: Generate the multipath conf.d files
+  ansible.builtin.template:
+    src: multipath.conf.d.j2
+    dest: "{{ __multipath_conf_d_dir }}/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0644"
+    # no backup: multipath versions before 0.8.4, as shipped by the first
+    # RHEL 8 minor releases, also read files whose name contains ".conf"
+    # anywhere, so a name.conf.TIMESTAMP~ backup next to the file would be
+    # parsed as configuration; the rescue block in tasks/main.yml restores
+    # the previous content instead
+  loop: "{{ __multipath_conf_d_present }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars:
+    entry: "{{ item }}"
+  register: __multipath_conf_d_result

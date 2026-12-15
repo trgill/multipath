@@ -21,3 +21,25 @@
   loop: "{{ __multipath_test_conf_files.files }}"
   loop_control:
     label: "{{ item.path }}"
+
+- name: Find the multipath conf.d files
+  ansible.builtin.find:
+    paths: /etc/multipath/conf.d
+    patterns: "*"
+    hidden: true
+    file_type: file
+  register: __multipath_test_conf_d_files
+  failed_when: false
+
+- name: Remove the multipath conf.d files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ __multipath_test_conf_d_files.files | d([]) }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Remove the multipath conf.d directory
+  ansible.builtin.file:
+    path: /etc/multipath/conf.d
+    state: absent

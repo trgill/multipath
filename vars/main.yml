@@ -14,11 +14,36 @@ __multipath_disable_units:
   - multipathd.socket
   - multipathd.service
 __multipath_conf_path: /etc/multipath.conf
+# the directory whose files multipath reads in lexical order after
+# /etc/multipath.conf
+__multipath_conf_d_dir: /etc/multipath/conf.d
+# the fingerprint that marks files written by this role; removing a
+# conf.d file with state absent refuses to touch files without it
+__multipath_fingerprint: "system_role:multipath"
 # matches the configuration errors that "multipath -t" reports on stderr,
-# for example "/etc/multipath.conf line 3, invalid keyword in the defaults
-# section: foo", "... invalid value for no_path_retry: ..." and
-# "missing '}' at end of /etc/multipath.conf"
-__multipath_conf_error_regex: "line [0-9]+, |missing '[{}]'"
+# in /etc/multipath.conf and in the files in the conf.d directory:
+# - "%s line %d, parsing failed: %s", "invalid keyword in the %s section",
+#   "invalid value for %s", "missing/invalid argument count" and
+#   "error parsing uid_attrs" (which has no space after the comma) from
+#   the keyword handlers in libmultipath/dict.c.  The handlers also log
+#   benign messages with the same "line %d," prefix - "duplicate keyword",
+#   "value for %s too %s, capping at", "cannot contain a slash. Ignoring",
+#   "support for %s removed" and deprecation warnings - which must NOT
+#   match, so the alternatives enumerate the error prefixes instead of the
+#   generic "line %d, " tail.
+# - "missing '{' on line %d of %s" and "missing '}' at end of %s"
+# - "invalid keyword '%s' on line %d of %s", "unmatched '%s' at line %d
+#   of %s", "missing value for option '%s' on line %d of %s" and similar
+#   messages from the parser in libmpathutil/parser.c, which name the file
+#   the error was found in, also for the conf.d files.  The parser's
+#   benign "ignoring extra data starting with '%s' on line %d of %s" does
+#   not match the enumerated prefixes either.
+__multipath_conf_error_regex: >-
+  line [0-9]+, (parsing failed|invalid keyword|invalid value for|missing
+  argument|invalid argument)|line [0-9]+,error parsing|missing '[{}]'|invalid
+  keyword '.+' on line|unmatched '.+' at line|parsing error starting
+  with|missing value for option '.+' on line|missing closing quotes on
+  line|expecting '\{' on line|can't parse (option|value) on line
 # Assisted by Claude Code using model(s) Claude Opus 5.5
 # whether the role checks the number of active paths of each multipath
 # device, because multipath_min_active_paths or a min_active_paths in

@@ -105,6 +105,52 @@
               - not __multipath_changed | bool
             fail_msg: The initramfs was rebuilt without a configuration change
 
+        # The main file keeps the same content, so only the drop-in file
+        # changes in this run.
+        - name: Run the role with only a drop-in file change
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_initramfs_update: always
+            multipath_defaults:
+              polling_interval: 7
+            multipath_conf_d:
+              - name: 10-initramfs.conf
+                defaults:
+                  polling_interval: 9
+
+        - name: Get the initramfs after the drop-in file change
+          ansible.builtin.stat:
+            path: "{{ __test_initramfs }}"
+          register: __test_dropin
+
+        - name: Verify the drop-in file change rebuilt the initramfs
+          ansible.builtin.assert:
+            that: __test_dropin.stat.mtime != __test_always_again.stat.mtime
+            fail_msg: A drop-in file change did not rebuild the initramfs
+
+        - name: Run the role again with the same drop-in file
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_initramfs_update: always
+            multipath_defaults:
+              polling_interval: 7
+            multipath_conf_d:
+              - name: 10-initramfs.conf
+                defaults:
+                  polling_interval: 9
+
+        - name: Get the initramfs after the second drop-in file run
+          ansible.builtin.stat:
+            path: "{{ __test_initramfs }}"
+          register: __test_dropin_again
+
+        - name: Verify the initramfs is rebuilt only after a change
+          ansible.builtin.assert:
+            that:
+              - __test_dropin_again.stat.mtime == __test_dropin.stat.mtime
+              - not __multipath_changed | bool
+            fail_msg: The initramfs was rebuilt without a drop-in file change
+
       always:
         - name: Clean up
           include_tasks: tasks/cleanup.yml

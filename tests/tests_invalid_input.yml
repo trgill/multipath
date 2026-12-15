@@ -30,6 +30,35 @@
                 multipath_blocklist:
                   - lsr_unknown_key: value
 
+            - name: Reject an invalid multipath_conf_d state
+              include_tasks: tasks/run_role_expect_failure.yml
+              vars:
+                __expected_error: state must be one of
+                multipath_conf_d:
+                  - name: 10-a.conf
+                    state: bogus
+
+            - name: Reject an unknown multipath_conf_d key
+              include_tasks: tasks/run_role_expect_failure.yml
+              vars:
+                __expected_error: lsr_unknown_key
+                multipath_conf_d:
+                  - name: 10-a.conf
+                    lsr_unknown_key: value
+
+            # argument_specs rejects the key before the role's own assert
+            # runs; on older ansible-core the assert in
+            # tasks/assert_role_vars.yml rejects it instead
+            - name: Reject min_active_paths in a multipath_conf_d multipaths entry
+              include_tasks: tasks/run_role_expect_failure.yml
+              vars:
+                __expected_error: Supported parameters include
+                multipath_conf_d:
+                  - name: 10-a.conf
+                    multipaths:
+                      - wwid: 3600lsrtest0000000000000000000009
+                        min_active_paths: 2
+
         - name: Reject an invalid multipath_find_multipaths
           include_tasks: tasks/run_role_expect_failure.yml
           vars:
@@ -39,7 +68,7 @@
         - name: Reject user_friendly_names in multipath_defaults
           include_tasks: tasks/run_role_expect_failure.yml
           vars:
-            __expected_error: Set user_friendly_names and find_multipaths with
+            __expected_error: defaults sections must not set
             multipath_defaults:
               user_friendly_names: false
 
@@ -114,6 +143,63 @@
             multipath_multipaths:
               - wwid: 3600lsrtest0000000000000000000001
                 min_active_paths: -1
+
+        - name: Reject a multipath_conf_d name with a slash
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_conf_d names must end in
+            multipath_conf_d:
+              - name: sub/dir.conf
+
+        - name: Reject a multipath_conf_d name without .conf
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_conf_d names must end in
+            multipath_conf_d:
+              - name: 10-role
+
+        - name: Reject duplicate multipath_conf_d names
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: Each name may appear only once
+            multipath_conf_d:
+              - name: 10-a.conf
+                defaults:
+                  polling_interval: 9
+              - name: 10-a.conf
+                defaults:
+                  polling_interval: 10
+
+        - name: Reject config_dir in a multipath_conf_d defaults
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: defaults sections must not set
+            multipath_conf_d:
+              - name: 10-a.conf
+                defaults:
+                  config_dir: ""
+
+        - name: Reject a wwid used in multipath_multipaths and multipath_conf_d
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: may appear only once
+            multipath_multipaths:
+              - wwid: 3600lsrtest0000000000000000000009
+                alias: lsr_test_alias
+            multipath_conf_d:
+              - name: 10-a.conf
+                multipaths:
+                  - wwid: 3600lsrtest0000000000000000000009
+
+        - name: Reject sections in an absent multipath_conf_d entry
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: must only set name and state
+            multipath_conf_d:
+              - name: 10-a.conf
+                state: absent
+                defaults:
+                  polling_interval: 9
 
         - name: Reject a path in multipath_wait_for_devices
           include_tasks: tasks/run_role_expect_failure.yml

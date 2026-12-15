@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Remove the multipath conf.d files that multipath_conf_d lists with
+# state absent.  This runs before the "multipath -t" check in
+# tasks/main.yml, so the check validates the exact configuration the run
+# is about to activate: multipath parses each file on its own, so
+# removing a file cannot introduce an error in the remaining ones, but it
+# can remove one.  The rescue block in tasks/main.yml restores the files
+# this task removed when the check fails; tasks/conf_d_precheck.yml read
+# their content beforehand.
+---
+- name: Remove the multipath conf.d files with state absent
+  ansible.builtin.file:
+    path: "{{ __multipath_conf_d_dir }}/{{ item.name }}"
+    state: absent
+  loop: "{{ __multipath_conf_d_absent }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: __multipath_conf_d_removed_result

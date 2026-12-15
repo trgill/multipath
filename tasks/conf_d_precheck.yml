@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Read the multipath conf.d files that already exist, before the role
+# writes anything:
+# - the content of the files this run may change is the baseline that
+#   tasks/main.yml restores when "multipath -t" rejects the new
+#   configuration
+# - a file that an entry with state absent names must carry this role's
+#   fingerprint, so that the role never removes a file it did not write
+---
+- name: Get the multipath conf.d files that this run may change
+  ansible.builtin.stat:
+    path: "{{ __multipath_conf_d_dir }}/{{ item.name }}"
+  loop: "{{ __multipath_conf_d_present }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: __multipath_conf_d_present_stat
+
+# loop.index0 is not available in when, so the stat results are zipped
+# into the loop items instead
+- name: Read the multipath conf.d files that this run may change
+  ansible.builtin.slurp:
+    path: "{{ __multipath_conf_d_dir }}/{{ item.0.name }}"
+  loop: >-
+    {{ __multipath_conf_d_present
+       | zip(__multipath_conf_d_present_stat.results) | list }}
+  loop_control:
+    label: "{{ item.0.name }}"
+  register: __multipath_conf_d_content
+  when: item.1.stat.exists
+
+- name: Get the multipath conf.d files to remove
+  ansible.builtin.stat:
+    path: "{{ __multipath_conf_d_dir }}/{{ item.name }}"
+  loop: "{{ __multipath_conf_d_absent }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: __multipath_conf_d_absent_stat
+
+- name: Read the multipath conf.d files to remove
+  ansible.builtin.slurp:
+    path: "{{ __multipath_conf_d_dir }}/{{ item.0.name }}"
+  loop: >-
+    {{ __multipath_conf_d_absent
+       | zip(__multipath_conf_d_absent_stat.results) | list }}
+  loop_control:
+    label: "{{ item.0.name }}"
+  register: __multipath_conf_d_absent_content
+  when: item.1.stat.exists
+
+- name: Verify the multipath conf.d files to remove were written by this role
+  ansible.builtin.assert:
+    that:
+      - __multipath_fingerprint in (item.1.content | b64decode)
+    fail_msg: >-
+      {{ __multipath_conf_d_dir }}/{{ item.0.name }} was not written by
+      this role, so the role will not remove it; remove it manually if
+      you are sure
+  loop: >-
+    {{ __multipath_conf_d_absent
+       | zip(__multipath_conf_d_absent_content.results) | list }}
+  loop_control:
+    label: "{{ item.0.name }}"
+  # a file that does not exist is idempotently absent already
+  when: not (item.1.skipped | d(false))

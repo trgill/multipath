@@ -48,6 +48,28 @@
               - __test_daemon_config.stdout is search('polling_interval "?7"?')
             fail_msg: multipathd is not using the valid configuration
 
+        # multipath caps values that are out of range and logs a warning
+        # with the same "line N," prefix as real errors; the role must not
+        # treat that warning as a configuration error
+        - name: Run the role with a value multipath caps
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_defaults:
+              polling_interval: 7
+              max_retries: 10
+
+        - name: Get the configuration that multipathd is using
+          ansible.builtin.command: multipathd show config
+          register: __test_daemon_capped
+          changed_when: false
+
+        - name: Verify multipathd uses the capped value
+          ansible.builtin.assert:
+            that: __test_daemon_capped.stdout is search('max_retries "?5"?')
+            fail_msg: >-
+              multipathd is not using the capped configuration:
+              {{ __test_daemon_capped.stdout }}
+
       always:
         - name: Clean up
           include_tasks: tasks/cleanup.yml

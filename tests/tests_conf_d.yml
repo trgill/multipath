@@ -1,0 +1,212 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+---
+- name: Test managing the multipath conf.d files
+  hosts: all
+  vars:
+    __test_first: 10-test.conf
+    __test_second: 20-test.conf
+    __test_foreign: 90-foreign.conf
+    __test_conf_d:
+      - name: "{{ __test_first }}"
+        defaults:
+          polling_interval: 9
+      - name: "{{ __test_second }}"
+        multipaths:
+          - wwid: 3600lsrtest0000000000000000000002
+            alias: lsr_test_dropin
+        blocklist:
+          - devnode: "^sd[z]"
+  tasks:
+    - name: Run test in a block to clean up in always
+      block:
+        - name: Run the role with two conf.d files
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d: "{{ __test_conf_d }}"
+
+        - name: Verify the role reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: The first run with conf.d files did not report a change
+
+        - name: Check the header of {{ __test_first }}
+          include_tasks: tasks/check_header.yml
+          vars:
+            __file: /etc/multipath/conf.d/{{ __test_first }}
+            __fingerprint: system_role:multipath
+
+        - name: Check the header of {{ __test_second }}
+          include_tasks: tasks/check_header.yml
+          vars:
+            __file: /etc/multipath/conf.d/{{ __test_second }}
+            __fingerprint: system_role:multipath
+
+        - name: Read {{ __test_first }}
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/{{ __test_first }}
+          register: __test_first_content
+
+        - name: Verify the contents of {{ __test_first }}
+          ansible.builtin.assert:
+            that:
+              - "'defaults {' in __test_first_decoded"
+              - "'polling_interval 9' in __test_first_decoded"
+            fail_msg: >-
+              {{ __test_first }} does not contain the configured settings:
+              {{ __test_first_decoded }}
+          vars:
+            __test_first_decoded: "{{ __test_first_content.content | b64decode }}"
+
+        - name: Read {{ __test_second }}
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/{{ __test_second }}
+          register: __test_second_content
+
+        - name: Verify the contents of {{ __test_second }}
+          ansible.builtin.assert:
+            that:
+              - "'alias \"lsr_test_dropin\"' in __test_second_decoded"
+              - "'devnode \"^sd[z]\"' in __test_second_decoded"
+            fail_msg: >-
+              {{ __test_second }} does not contain the configured settings:
+              {{ __test_second_decoded }}
+          vars:
+            __test_second_decoded: "{{ __test_second_content.content | b64decode }}"
+
+        - name: Get the configuration that multipathd is using
+          ansible.builtin.command: multipathd show config
+          register: __test_daemon_config
+          changed_when: false
+
+        - name: Verify the drop-in file overrides the main file
+          ansible.builtin.assert:
+            that: __test_daemon_config.stdout is search('polling_interval "?9"?')
+            fail_msg: multipathd is not using the drop-in configuration
+
+        - name: Run the role again
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d: "{{ __test_conf_d }}"
+
+        - name: Verify the second run did not change anything
+          ansible.builtin.assert:
+            that: not __multipath_changed | bool
+            fail_msg: The role is not idempotent with conf.d files
+
+        - name: Create a foreign conf.d file
+          ansible.builtin.copy:
+            content: |
+              # not written by the role
+              defaults {
+              }
+            dest: /etc/multipath/conf.d/{{ __test_foreign }}
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Run the role again with the foreign file present
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d: "{{ __test_conf_d }}"
+
+        - name: Verify the run with the foreign file did not change anything
+          ansible.builtin.assert:
+            that: not __multipath_changed | bool
+            fail_msg: The foreign conf.d file broke the idempotency
+
+        - name: Read the foreign conf.d file
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/{{ __test_foreign }}
+          register: __test_foreign_slurped
+
+        - name: Verify the foreign file was not changed
+          ansible.builtin.assert:
+            that: >-
+              '# not written by the role' in
+              (__test_foreign_slurped.content | b64decode)
+            fail_msg: The role changed the foreign conf.d file
+
+        - name: Run the role in check mode with a new conf.d file
+          include_tasks:
+            file: tasks/run_role_with_clear_facts.yml
+            apply:
+              check_mode: true
+          vars:
+            multipath_conf_d: >-
+              {{ __test_conf_d +
+                 [{'name': '30-new.conf',
+                   'defaults': {'polling_interval': 11}}] }}
+
+        - name: Verify check mode reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: Check mode did not report the new conf.d file
+
+        - name: Check that check mode did not create the new file
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/30-new.conf
+          register: __test_new_stat
+
+        - name: Verify check mode did not write the new file
+          ansible.builtin.assert:
+            that: not __test_new_stat.stat.exists
+            fail_msg: Check mode created a conf.d file
+
+        - name: Run the role to remove {{ __test_second }}
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d:
+              - name: "{{ __test_first }}"
+                defaults:
+                  polling_interval: 9
+              - name: "{{ __test_second }}"
+                state: absent
+
+        - name: Verify the removal reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: Removing a conf.d file did not report a change
+
+        - name: Check for absence of {{ __test_second }}
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/{{ __test_second }}
+          register: __test_second_stat
+
+        - name: Check for presence of {{ __test_first }}
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/{{ __test_first }}
+          register: __test_first_stat
+
+        - name: Check that the foreign file was kept
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/{{ __test_foreign }}
+          register: __test_foreign_stat
+
+        - name: Verify the removal removed only {{ __test_second }}
+          ansible.builtin.assert:
+            that:
+              - not __test_second_stat.stat.exists
+              - __test_first_stat.stat.exists
+              - __test_foreign_stat.stat.exists
+            fail_msg: Removing a conf.d file removed more than the file
+
+        - name: Run the role again to remove {{ __test_second }}
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d:
+              - name: "{{ __test_first }}"
+                defaults:
+                  polling_interval: 9
+              - name: "{{ __test_second }}"
+                state: absent
+
+        - name: Verify the second removal did not change anything
+          ansible.builtin.assert:
+            that: not __multipath_changed | bool
+            fail_msg: Removing an absent conf.d file is not idempotent
+
+      always:
+        - name: Clean up
+          include_tasks: tasks/cleanup.yml
+          tags: tests::cleanup

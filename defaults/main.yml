@@ -36,3 +36,8 @@ multipath_wait_timeout: 60
 # Fail when a multipath device has fewer active paths than this; 0 disables
 # the check
 multipath_min_active_paths: 0
+
+# Entries for the drop-in files that the role writes in
+# /etc/multipath/conf.d in addition to /etc/multipath.conf; see the README
+# for the entry keys and how multipath merges the files
+multipath_conf_d: []
