@@ -87,13 +87,19 @@
             executable: /bin/bash
           changed_when: true
 
+        # Wait for the stable end state, not just the failed path: right
+        # after the path group switch the checker of the surviving path can
+        # fail briefly, and multipathd fails and reinstates it later.
         - name: Wait for multipathd to fail the offline path
           ansible.builtin.command: >-
-            multipathd show paths raw format "%d %t"
+            multipathd show paths raw format "%d %t %T"
           register: __test_paths
           changed_when: false
-          until: >-
-            (__test_failed_dev ~ ' failed') in __test_paths.stdout_lines
+          until:
+            - __test_paths.stdout is search(__test_failed_dev ~ ' failed')
+            - >-
+              __test_paths.stdout is
+              search(__test_scsi_debug_disks[1] | basename ~ ' active ready')
           retries: 30
           delay: 2
 
@@ -158,11 +164,16 @@
 
         - name: Wait for multipathd to reinstate the path
           ansible.builtin.command: >-
-            multipathd show paths raw format "%d %t"
+            multipathd show paths raw format "%d %t %T"
           register: __test_paths
           changed_when: false
-          until: >-
-            (__test_failed_dev ~ ' active') in __test_paths.stdout_lines
+          until:
+            - >-
+              __test_paths.stdout is
+              search(__test_failed_dev ~ ' active ready')
+            - >-
+              __test_paths.stdout is
+              search(__test_scsi_debug_disks[1] | basename ~ ' active ready')
           retries: 30
           delay: 2
 
