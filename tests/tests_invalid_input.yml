@@ -201,6 +201,24 @@
                 defaults:
                   polling_interval: 9
 
+        - name: Reject a non-string multipath_conf_d content
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath_conf_d content must be a string
+            multipath_conf_d:
+              - name: 10-a.conf
+                content: 42
+
+        - name: Reject a nested value in a multipath_conf_d overrides
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: overrides must contain only
+            multipath_conf_d:
+              - name: 10-a.conf
+                overrides:
+                  nested:
+                    key: 1
+
         - name: Reject a path in multipath_wait_for_devices
           include_tasks: tasks/run_role_expect_failure.yml
           vars:

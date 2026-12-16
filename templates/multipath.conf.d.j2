@@ -51,3 +51,16 @@ multipaths {
 {%   endfor %}
 }
 {% endif %}
+{% if (entry.overrides | d({}, true)) | length > 0 %}
+overrides {
+{%   for key, val in entry.overrides | dictsort %}
+    {{ key }} {{ value(val) }}
+{%   endfor %}
+}
+{% endif %}
+{# raw multipath configuration text, written as given after the sections;
+   the last occurrence of a keyword wins, so it can override the sections
+   above and /etc/multipath.conf #}
+{% if entry.content | d(none) is not none %}
+{{ entry.content }}
+{% endif %}

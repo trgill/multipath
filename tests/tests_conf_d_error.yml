@@ -89,6 +89,45 @@
             that: __test_daemon_config.stdout is search('polling_interval "?9"?')
             fail_msg: multipathd is not using the valid configuration
 
+        # Raw content is written as given; the role's own checks cannot
+        # know which keywords multipath accepts, so "multipath -t" is the
+        # only check, and the new file must be rolled back when it fails.
+        - name: Run the role with a broken raw content drop-in
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: 30-broken-raw.conf
+            multipath_defaults:
+              polling_interval: 7
+            multipath_conf_d:
+              - name: "{{ __test_first }}"
+                defaults:
+                  polling_interval: 9
+              - name: 30-broken-raw.conf
+                content: |
+                  defaults {
+                      lsr_bogus_keyword 1
+                  }
+
+        - name: Check for absence of 30-broken-raw.conf
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/30-broken-raw.conf
+          register: __test_raw_broken_stat
+
+        - name: Verify the broken raw content file was removed
+          ansible.builtin.assert:
+            that: not __test_raw_broken_stat.stat.exists
+            fail_msg: The failed run left the broken raw content file behind
+
+        - name: Read multipath.conf after the raw content failure
+          ansible.builtin.slurp:
+            path: /etc/multipath.conf
+          register: __test_conf_after_raw
+
+        - name: Verify the raw content failure did not change multipath.conf
+          ansible.builtin.assert:
+            that: __test_conf_after_raw.content == __test_conf_valid.content
+            fail_msg: The raw content failure changed /etc/multipath.conf
+
         # A run that changes nothing must fail when a foreign conf.d file
         # is broken, because multipath silently ignores errors in conf.d
         # files and would keep using a partially applied configuration.

@@ -108,6 +108,18 @@
     {%- endfor -%}
     {{ out }}
 
+- name: Assert multipath_conf_d content entries are strings
+  ansible.builtin.assert:
+    that: item.content is string
+    fail_msg: >-
+      multipath_conf_d content must be a string with multipath
+      configuration text, got {{ item.content | d('') }}
+  loop: "{{ __multipath_conf_d_present }}"
+  loop_control:
+    label: "{{ item.name | d('') }}"
+  # null means unset, like for the section keys
+  when: item.content is defined and item.content is not none
+
 - name: Assert multipath.conf settings have valid keywords and values
   ansible.builtin.assert:
     that:
@@ -146,6 +158,10 @@
     {%-   if (e.defaults | d({}, true)) | length > 0 -%}
     {%-     set _ = out.append({'name': 'multipath_conf_d ' ~ e.name ~
                               ': defaults', 'settings': e.defaults}) -%}
+    {%-   endif -%}
+    {%-   if (e.overrides | d({}, true)) | length > 0 -%}
+    {%-     set _ = out.append({'name': 'multipath_conf_d ' ~ e.name ~
+                              ': overrides', 'settings': e.overrides}) -%}
     {%-   endif -%}
     {%-   for dev in e.devices | d([], true) -%}
     {%-     set _ = out.append({'name': 'multipath_conf_d ' ~ e.name ~

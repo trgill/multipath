@@ -319,6 +319,26 @@ argument_specs:
               wwid: *mp_wwid
               alias: *mp_alias
               settings: *mp_settings
+          overrides:
+            type: dict
+            description: >-
+              Keywords for an C(overrides) section in the file, as a
+              dictionary of keyword and value, like O(multipath_defaults).
+              The section sets device attributes that apply to all
+              devices, see the multipath.conf(5) man page. Values must be
+              strings, numbers or booleans.
+          content:
+            type: str
+            description: >-
+              Multipath configuration text that the role writes into the
+              file after the sections, for settings that the other keys
+              cannot express. It is written as given; the role checks it
+              only with C(multipath -t) together with the rest of the
+              configuration, and restores the previous files when
+              multipath reports errors in it. Because multipath applies
+              the last occurrence of a keyword, the text can override the
+              sections above and the C(/etc/multipath.conf) the role
+              writes.
 
 
       multipath_initramfs_update:
@@ -453,5 +473,12 @@ argument_specs:
                 - name: 10-fast-failover.conf
                   defaults:
                     fast_io_fail_tmo: 5
+                  overrides:
+                    no_path_retry: 12
+                - name: 15-new-keyword.conf
+                  content: |
+                    defaults {
+                        new_keyword_from_a_future_release value
+                    }
                 - name: 20-remove-obsolete.conf
                   state: absent

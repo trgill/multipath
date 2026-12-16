@@ -17,6 +17,14 @@
             alias: lsr_test_dropin
         blocklist:
           - devnode: "^sd[z]"
+      - name: 30-raw.conf
+        content: |
+          defaults {
+              max_fds 8192
+          }
+      - name: 40-overrides.conf
+        overrides:
+          fast_io_fail_tmo: 7
   tasks:
     - name: Run test in a block to clean up in always
       block:
@@ -74,6 +82,38 @@
           vars:
             __test_second_decoded: "{{ __test_second_content.content | b64decode }}"
 
+        - name: Check the header of 30-raw.conf
+          include_tasks: tasks/check_header.yml
+          vars:
+            __file: /etc/multipath/conf.d/30-raw.conf
+            __fingerprint: system_role:multipath
+
+        - name: Read 30-raw.conf
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/30-raw.conf
+          register: __test_raw_content
+
+        - name: Verify the raw content of 30-raw.conf
+          ansible.builtin.assert:
+            that: "'max_fds 8192' in (__test_raw_content.content | b64decode)"
+            fail_msg: >-
+              30-raw.conf does not contain the raw content:
+              {{ __test_raw_content.content | b64decode }}
+
+        - name: Read 40-overrides.conf
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/40-overrides.conf
+          register: __test_overrides_content
+
+        - name: Verify the contents of 40-overrides.conf
+          ansible.builtin.assert:
+            that:
+              - "'overrides {' in (__test_overrides_content.content | b64decode)"
+              - "'fast_io_fail_tmo 7' in (__test_overrides_content.content | b64decode)"
+            fail_msg: >-
+              40-overrides.conf does not contain the configured settings:
+              {{ __test_overrides_content.content | b64decode }}
+
         - name: Get the configuration that multipathd is using
           ansible.builtin.command: multipathd show config
           register: __test_daemon_config
@@ -83,6 +123,15 @@
           ansible.builtin.assert:
             that: __test_daemon_config.stdout is search('polling_interval "?9"?')
             fail_msg: multipathd is not using the drop-in configuration
+
+        - name: Verify the raw content and overrides are active
+          ansible.builtin.assert:
+            that:
+              - __test_daemon_config.stdout is search('max_fds "?8192"?')
+              - __test_daemon_config.stdout is search('fast_io_fail_tmo "?7"?')
+            fail_msg: >-
+              multipathd is not using the raw content or the overrides:
+              {{ __test_daemon_config.stdout }}
 
         - name: Run the role again
           include_tasks: tasks/run_role_with_clear_facts.yml
@@ -183,12 +232,20 @@
             path: /etc/multipath/conf.d/{{ __test_foreign }}
           register: __test_foreign_stat
 
+        # files that earlier runs wrote but this run does not list are
+        # left in place, like foreign files
+        - name: Check that the unlisted raw content file was kept
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/30-raw.conf
+          register: __test_raw_stat
+
         - name: Verify the removal removed only {{ __test_second }}
           ansible.builtin.assert:
             that:
               - not __test_second_stat.stat.exists
               - __test_first_stat.stat.exists
               - __test_foreign_stat.stat.exists
+              - __test_raw_stat.stat.exists
             fail_msg: Removing a conf.d file removed more than the file
 
         - name: Run the role again to remove {{ __test_second }}

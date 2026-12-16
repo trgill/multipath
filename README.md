@@ -59,6 +59,7 @@
 | - - **protocol** *string*                                       | Regular expression matched against the transport protocol of the device, for example `scsi:fcp` or `nvme:tcp`. |
 | - - **vendor** *string*                                         | Regular expression matched against the device vendor. Written as a `device` subsection. |
 | - - **wwid** *string*                                           | Regular expression matched against the device WWID. |
+| - **content** *string*                                          | Multipath configuration text that the role writes into the file after the sections, for settings that the other keys cannot express. It is written as given; the role checks it only with `multipath -t` together with the rest of the configuration, and restores the previous files when multipath reports errors in it. Because multipath applies the last occurrence of a keyword, the text can override the sections above and the `/etc/multipath.conf` the role writes. |
 | - **defaults** *dictionary*                                     | Keywords for a `defaults` section in the file, as a dictionary of keyword and value, like **`multipath_defaults`**. Must not set `user_friendly_names`, `find_multipaths` or `config_dir`. |
 | - **devices** *list / elements=dictionary*                      | Entries for a `devices` section in the file, which set the attributes of a storage array model, like **`multipath_devices`**. |
 | - - **product** *string / required*                             | Regular expression matched against the device product. |
@@ -69,6 +70,7 @@
 | - - **settings** *dictionary*                                   | Other `multipath` keywords, as a dictionary of keyword and value, for example `{no_path_retry: queue}`. Values must be strings, numbers or booleans. **Default:** `{}` |
 | - - **wwid** *string / required*                                | WWID of the multipath device, as shown by `multipath -ll`. |
 | - **name** *string / required*                                  | File name; must end in `.conf` and may contain only letters, digits and the characters `_`, `+`, `-` and `.` before the suffix, without whitespace, slashes or a leading dot. |
+| - **overrides** *dictionary*                                    | Keywords for an `overrides` section in the file, as a dictionary of keyword and value, like **`multipath_defaults`**. The section sets device attributes that apply to all devices, see the multipath.conf(5) man page. Values must be strings, numbers or booleans. |
 | - **state** *string*                                            | Whether the file should exist. When `absent`, the role removes it, and the entry must not set any other option. **Choices:** `"present"` (default), `"absent"` |
 | **multipath_defaults** *dictionary*                             | Other keywords for the `defaults` section, as a dictionary of keyword and value, for example `{polling_interval: 10, no_path_retry: fail}`. Values must be strings, numbers or booleans; booleans are written as `yes` and `no`. Use **`multipath_user_friendly_names`** and **`multipath_find_multipaths`** for those two keywords. **Default:** `{}` |
 | **multipath_devices** *list / elements=dictionary*              | Entries for the `devices` section, which set the attributes of a storage array model. They override the multipath built-in settings for arrays with the same vendor and product. **Default:** `[]` |
@@ -190,6 +192,13 @@
           - name: 10-fast-failover.conf
             defaults:
               fast_io_fail_tmo: 5
+            overrides:
+              no_path_retry: 12
+          - name: 15-new-keyword.conf
+            content: |
+              defaults {
+                  new_keyword_from_a_future_release value
+              }
           - name: 20-remove-obsolete.conf
             state: absent
 ```
