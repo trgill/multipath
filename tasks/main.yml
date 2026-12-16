@@ -44,7 +44,9 @@
           changed_when: false
           failed_when: false
           when:
-            - multipath_conf_d | length > 0
+            - >-
+              multipath_conf_d | length > 0
+              or multipath_conf_d_purge | bool
             - __multipath_installed | bool
             - not ansible_check_mode
 
@@ -68,12 +70,16 @@
         - name: Remove the multipath conf.d files with state absent
           ansible.builtin.import_tasks: conf_d_remove.yml
 
+        - name: Remove the multipath conf.d files that multipath_conf_d does not name
+          ansible.builtin.import_tasks: conf_d_purge.yml
+
         - name: Set whether this run changed a configuration file
           ansible.builtin.set_fact:
             __multipath_written_changed: >-
               {{ [__multipath_conf_result | d({}),
                   __multipath_conf_d_dir_result | d({}),
-                  __multipath_conf_d_result | d({})]
+                  __multipath_conf_d_result | d({}),
+                  __multipath_conf_d_purge_result | d({})]
                  | select('changed') | list | length > 0 }}
 
         - name: Set whether this run changed the multipath configuration
@@ -160,6 +166,23 @@
             - item.1.stat.exists | d(false)
             - not (item.2.skipped | d(false))
 
+        - name: Restore the multipath conf.d files this run purged
+          ansible.builtin.copy:
+            content: "{{ item.2.content | b64decode }}"
+            dest: "{{ __multipath_conf_d_dir }}/{{ item.0 }}"
+            owner: "{{ item.1.stat.uid }}"
+            group: "{{ item.1.stat.gid }}"
+            mode: "{{ item.1.stat.mode }}"
+          loop: >-
+            {{ __multipath_conf_d_purge_list | d([])
+               | zip(__multipath_conf_d_purge_stat.results | d([]),
+                     __multipath_conf_d_purge_content.results | d([])) | list }}
+          loop_control:
+            label: "{{ item.0 }}"
+          when:
+            - item.1.stat.exists | d(false)
+            - not (item.2.skipped | d(false))
+
         - name: Remove the new multipath conf.d files
           ansible.builtin.file:
             path: "{{ __multipath_conf_d_dir }}/{{ item.0.name }}"
@@ -220,7 +243,9 @@
           configuration; fix or remove the files named in the errors:
           {{ __multipath_conf_baseline_errors | join('; ') }}
       when:
-        - multipath_conf_d | length > 0
+        - >-
+          multipath_conf_d | length > 0
+          or multipath_conf_d_purge | bool
         - not __multipath_config_changed | bool
         - __multipath_conf_baseline_errors | length > 0
       vars:
@@ -410,6 +435,7 @@
           __multipath_conf_d_dir_result | d({}),
           __multipath_conf_d_result | d({}),
           __multipath_conf_d_removed_result | d({}),
+          __multipath_conf_d_purge_result | d({}),
           __multipath_services_result | d({}),
           __multipath_reload_result | d({}),
           __multipath_initramfs_result | d({}),

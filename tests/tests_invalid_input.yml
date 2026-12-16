@@ -38,6 +38,12 @@
                   - name: 10-a.conf
                     state: bogus
 
+            - name: Reject a non-boolean multipath_conf_d_purge
+              include_tasks: tasks/run_role_expect_failure.yml
+              vars:
+                __expected_error: multipath_conf_d_purge
+                multipath_conf_d_purge: banana
+
             - name: Reject an unknown multipath_conf_d key
               include_tasks: tasks/run_role_expect_failure.yml
               vars:

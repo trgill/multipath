@@ -242,6 +242,49 @@
             that: __test_daemon_after_removal.stdout is search('polling_interval "?8"?')
             fail_msg: multipathd is not using the new main configuration
 
+        # The purge runs before the check, so a failed check must restore
+        # the purged files as well, with their previous metadata.
+        - name: Create the multipath conf.d file for the purge
+          ansible.builtin.copy:
+            content: |
+              # foreign file for the purge test
+            dest: /etc/multipath/conf.d/50-purge-test.conf
+            owner: root
+            group: root
+            mode: "0600"
+
+        - name: Run the role with a broken main file and the purge
+          include_tasks: tasks/run_role_expect_failure.yml
+          vars:
+            __expected_error: multipath configuration is not valid
+            multipath_defaults:
+              polling_interval: 8
+              lsr_bogus_keyword: 1
+            multipath_conf_d: []
+            multipath_conf_d_purge: true
+
+        - name: Get the purged file after the failure
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/50-purge-test.conf
+          register: __test_purged_stat
+
+        - name: Read the purged file after the failure
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/50-purge-test.conf
+          register: __test_purged_content
+
+        - name: Verify the purged file was restored with its metadata
+          ansible.builtin.assert:
+            that:
+              - __test_purged_stat.stat.exists
+              - __test_purged_stat.stat.mode == "0600"
+              - >-
+                '# foreign file for the purge test' in
+                (__test_purged_content.content | b64decode)
+            fail_msg: >-
+              The failed run did not restore the purged file:
+              {{ __test_purged_stat.stat.mode }}
+
       always:
         - name: Clean up
           include_tasks: tasks/cleanup.yml

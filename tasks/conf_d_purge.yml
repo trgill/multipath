@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MIT
+# Assisted by Claude Code using model(s) Claude Opus 5.5
+# Remove the multipath conf.d files that multipath_conf_d does not name
+# when multipath_conf_d_purge is true.  This runs before the
+# "multipath -t" check in tasks/main.yml, so the check validates the
+# exact configuration the run is about to activate.  The files to remove
+# are determined in tasks/conf_d_precheck.yml, which also reads their
+# content, so the rescue block in tasks/main.yml can restore them when
+# the check fails.
+---
+- name: Remove the multipath conf.d files that multipath_conf_d does not name
+  ansible.builtin.file:
+    path: "{{ __multipath_conf_d_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ __multipath_conf_d_purge_list | d([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  # the purge also removes files the role did not write, so there is no
+  # fingerprint check here; the list is empty unless the user set
+  # multipath_conf_d_purge
+  when: multipath_conf_d_purge | bool
+  register: __multipath_conf_d_purge_result

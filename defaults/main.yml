@@ -41,3 +41,7 @@ multipath_min_active_paths: 0
 # /etc/multipath/conf.d in addition to /etc/multipath.conf; see the README
 # for the entry keys and how multipath merges the files
 multipath_conf_d: []
+
+# When true, remove the .conf files in /etc/multipath/conf.d that
+# multipath_conf_d does not name, including files the role did not write
+multipath_conf_d_purge: false

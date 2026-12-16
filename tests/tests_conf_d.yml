@@ -263,6 +263,84 @@
             that: not __multipath_changed | bool
             fail_msg: Removing an absent conf.d file is not idempotent
 
+        # The purge removes the files that the entries do not name, also
+        # files the role did not write.
+        - name: Run the role with the purge
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d_purge: true
+            multipath_conf_d:
+              - name: "{{ __test_first }}"
+                defaults:
+                  polling_interval: 9
+
+        - name: Verify the purge reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: The purge did not report a change
+
+        - name: Check that the purged files were removed
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/{{ item }}
+          loop:
+            - 30-raw.conf
+            - 40-overrides.conf
+            - "{{ __test_foreign }}"
+          register: __test_purged_stat
+
+        - name: Check that the role kept {{ __test_first }}
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/{{ __test_first }}
+          register: __test_first_kept_stat
+
+        - name: Verify the purge removed only the unlisted files
+          ansible.builtin.assert:
+            that:
+              - __test_purged_stat.results | map(attribute='stat.exists')
+                | select() | list | length == 0
+              - __test_first_kept_stat.stat.exists
+            fail_msg: The purge did not remove exactly the unlisted files
+
+        - name: Run the role with the purge again
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d_purge: true
+            multipath_conf_d:
+              - name: "{{ __test_first }}"
+                defaults:
+                  polling_interval: 9
+
+        - name: Verify the second purge did not change anything
+          ansible.builtin.assert:
+            that: not __multipath_changed | bool
+            fail_msg: The purge is not idempotent
+
+        # Check mode reports the purge without removing anything, also
+        # when the empty list means the purge covers the whole directory.
+        - name: Run the role with the purge in check mode
+          include_tasks:
+            file: tasks/run_role_with_clear_facts.yml
+            apply:
+              check_mode: true
+          vars:
+            multipath_conf_d_purge: true
+            multipath_conf_d: []
+
+        - name: Verify check mode reported the purge as a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: Check mode did not report the purge as a change
+
+        - name: Check that check mode did not remove {{ __test_first }}
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/{{ __test_first }}
+          register: __test_check_purge_stat
+
+        - name: Verify the file survived check mode
+          ansible.builtin.assert:
+            that: __test_check_purge_stat.stat.exists
+            fail_msg: Check mode removed a conf.d file
+
       always:
         - name: Clean up
           include_tasks: tasks/cleanup.yml

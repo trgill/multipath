@@ -63,3 +63,46 @@
     label: "{{ item.0.name }}"
   # a file that does not exist is idempotently absent already
   when: not (item.1.skipped | d(false))
+
+# The purge removes every .conf file that multipath_conf_d does not name,
+# also files the role did not write.  Read them here so the rescue block
+# in tasks/main.yml can restore them when "multipath -t" rejects the
+# configuration this run is about to activate.
+- name: Find the multipath conf.d files that this run may purge
+  ansible.builtin.find:
+    paths: "{{ __multipath_conf_d_dir }}"
+    patterns: "*.conf"
+    file_type: file
+  register: __multipath_conf_d_dir_files
+  failed_when: false
+  when: multipath_conf_d_purge | bool
+
+- name: Set the multipath conf.d files that this run may purge
+  ansible.builtin.set_fact:
+    __multipath_conf_d_purge_list: >-
+      {{ __multipath_conf_d_dir_files.files | d([])
+                 | map(attribute='path') | map('basename') | list
+                 | difference(multipath_conf_d | d([], true)
+                              | map(attribute='name') | list) }}
+  when: multipath_conf_d_purge | bool
+
+- name: Get the multipath conf.d files that this run may purge
+  ansible.builtin.stat:
+    path: "{{ __multipath_conf_d_dir }}/{{ item }}"
+  loop: "{{ __multipath_conf_d_purge_list | d([]) }}"
+  loop_control:
+    label: "{{ item }}"
+  register: __multipath_conf_d_purge_stat
+
+- name: Read the multipath conf.d files that this run may purge
+  ansible.builtin.slurp:
+    path: "{{ __multipath_conf_d_dir }}/{{ item.0 }}"
+  # loop.index0 is not available in when, so the stat results are zipped
+  # into the loop items instead
+  loop: >-
+    {{ __multipath_conf_d_purge_list | d([])
+       | zip(__multipath_conf_d_purge_stat.results) | list }}
+  loop_control:
+    label: "{{ item.0 }}"
+  register: __multipath_conf_d_purge_content
+  when: item.1.stat.exists | d(false)

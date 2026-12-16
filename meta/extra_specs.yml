@@ -11,7 +11,9 @@ notes:
     role also writes the drop-in files it names in C(/etc/multipath/conf.d),
     stamped with its fingerprint. It never changes or removes other files
     in the directory, but multipath reads them, so they can override the
-    role's settings.
+    role's settings; a C(state) V(present) entry overwrites a foreign file
+    of the same name, and O(multipath_conf_d_purge) removes all files the
+    entries do not name.
   - >
     After writing the files, the role runs C(multipath -t), which reads
     C(/etc/multipath.conf) together with the files in
