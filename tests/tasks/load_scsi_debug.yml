@@ -69,13 +69,16 @@
     fail_msg: >-
       Expected two scsi_debug disks, got {{ __test_scsi_debug_disks }}
 
+# no --property filter or --value on older udevadm, as shipped by RHEL 8
 - name: Get the WWID of the scsi_debug disk
   ansible.builtin.command: >-
-    udevadm info --query=property --property=ID_SERIAL --value
-    {{ __test_scsi_debug_disks[0] }}
+    udevadm info --query=property {{ __test_scsi_debug_disks[0] }}
   register: __test_wwid
   changed_when: false
 
 - name: Set the WWID of the scsi_debug disk
   ansible.builtin.set_fact:
-    __test_scsi_debug_wwid: "{{ __test_wwid.stdout | trim }}"
+    __test_scsi_debug_wwid: >-
+      {{ __test_wwid.stdout_lines
+         | select('search', '^ID_SERIAL=')
+         | first | regex_replace('^ID_SERIAL=', '') | trim }}

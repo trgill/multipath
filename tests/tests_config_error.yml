@@ -50,18 +50,34 @@
 
         # multipath caps values that are out of range and logs a warning
         # with the same "line N," prefix as real errors; the role must not
-        # treat that warning as a configuration error
+        # treat that warning as a configuration error.  multipath-tools
+        # caps since 0.9.0; older versions like RHEL 8's 0.8.4 reject
+        # out-of-range values or do not know the keyword.
+        - name: Get the multipath package facts
+          ansible.builtin.package_facts:
+          no_log: "{{ ansible_verbosity < 3 }}"
+
+        - name: Set the multipath version number
+          ansible.builtin.set_fact:
+            __test_multipath_version_number: >-
+              {{ (ansible_facts.packages['device-mapper-multipath'] | d([]))
+                 | map(attribute='version') | list | first | d('0.0.0') }}
+
         - name: Run the role with a value multipath caps
           include_tasks: tasks/run_role_with_clear_facts.yml
           vars:
             multipath_defaults:
               polling_interval: 7
               max_retries: 10
+          when: >-
+            __test_multipath_version_number is version('0.9.0', '>=')
 
         - name: Get the configuration that multipathd is using
           ansible.builtin.command: multipathd show config
           register: __test_daemon_capped
           changed_when: false
+          when: >-
+            __test_multipath_version_number is version('0.9.0', '>=')
 
         - name: Verify multipathd uses the capped value
           ansible.builtin.assert:
@@ -69,6 +85,8 @@
             fail_msg: >-
               multipathd is not using the capped configuration:
               {{ __test_daemon_capped.stdout }}
+          when: >-
+            __test_multipath_version_number is version('0.9.0', '>=')
 
       always:
         - name: Clean up
