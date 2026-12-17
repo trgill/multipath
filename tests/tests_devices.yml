@@ -79,18 +79,15 @@
                 alias: "{{ __test_alias }}"
             multipath_min_active_paths: 2
 
-        - name: Take the first path offline
-          ansible.builtin.shell:
-            cmd: |
-              set -euo pipefail
-              echo offline > /sys/block/{{ __test_failed_dev }}/device/state
-            executable: /bin/bash
+        # multipathd fail path marks the path failed without touching the
+        # device, and multipathd reinstates it only when told to, so the
+        # state is deterministic: the checker of the surviving path cannot
+        # fail transiently like it can after offlining a device
+        - name: Fail the first path
+          ansible.builtin.command: multipathd fail path {{ __test_failed_dev }}
           changed_when: true
 
-        # Wait for the stable end state, not just the failed path: right
-        # after the path group switch the checker of the surviving path can
-        # fail briefly, and multipathd fails and reinstates it later.
-        - name: Wait for multipathd to fail the offline path
+        - name: Wait for multipathd to fail the path
           ansible.builtin.command: >-
             multipathd show paths raw format "%d %t %T"
           register: __test_paths
@@ -142,10 +139,10 @@
             that:
               - __test_map.active_paths == 1
               - __test_failed.dm_state == 'failed'
-              - __test_failed.dev_state == 'offline'
+              - __test_failed.dev_state == 'running'
             fail_msg: >-
               multipath_maps does not report {{ __test_failed_dev }} as
-              failed and offline: {{ __test_map }}
+              failed: {{ __test_map }}
           vars:
             __test_map: >-
               {{ multipath_maps | selectattr('name', 'eq', __test_alias) |
@@ -154,15 +151,11 @@
               {{ __test_map.paths | selectattr('dev', 'eq',
                  __test_failed_dev) | first }}
 
-        - name: Bring the path back online
-          ansible.builtin.shell:
-            cmd: |
-              set -euo pipefail
-              echo running > /sys/block/{{ __test_failed_dev }}/device/state
-            executable: /bin/bash
+        - name: Reinstate the failed path
+          ansible.builtin.command: multipathd reinstate path {{ __test_failed_dev }}
           changed_when: true
 
-        - name: Wait for multipathd to reinstate the path
+        - name: Wait for multipathd to reinstate the failed path
           ansible.builtin.command: >-
             multipathd show paths raw format "%d %t %T"
           register: __test_paths
@@ -197,12 +190,8 @@
             multipath_wait_timeout: 3
 
       always:
-        - name: Bring the offline path back online
-          ansible.builtin.shell:
-            cmd: |
-              set -euo pipefail
-              echo running > /sys/block/{{ __test_failed_dev }}/device/state
-            executable: /bin/bash
+        - name: Reinstate the failed path
+          ansible.builtin.command: multipathd reinstate path {{ __test_failed_dev }}
           changed_when: true
           failed_when: false
           when: __test_scsi_debug_disks is defined
