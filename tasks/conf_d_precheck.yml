@@ -8,6 +8,11 @@
 # - a file that an entry with state absent names must carry this role's
 #   fingerprint, so that the role never removes a file it did not write
 ---
+- name: Get the multipath conf.d directory
+  ansible.builtin.stat:
+    path: "{{ __multipath_conf_d_dir }}"
+  register: __multipath_conf_d_dir_stat
+
 - name: Get the multipath conf.d files that this run may change
   ansible.builtin.stat:
     path: "{{ __multipath_conf_d_dir }}/{{ item.name }}"
@@ -68,23 +73,30 @@
 # also files the role did not write.  Read them here so the rescue block
 # in tasks/main.yml can restore them when "multipath -t" rejects the
 # configuration this run is about to activate.
+# hidden: true and follow: true, because multipath reads any file whose
+# name ends in .conf, including dotfiles, and follows symlinks
 - name: Find the multipath conf.d files that this run may purge
   ansible.builtin.find:
     paths: "{{ __multipath_conf_d_dir }}"
     patterns: "*.conf"
     file_type: file
+    hidden: true
+    follow: true
   register: __multipath_conf_d_dir_files
   failed_when: false
   when: multipath_conf_d_purge | bool
 
+# always set, also when the purge is off, so a later run of the role in
+# the same play cannot see the list of an earlier run: registered
+# variables and facts set with set_fact survive between runs
 - name: Set the multipath conf.d files that this run may purge
   ansible.builtin.set_fact:
     __multipath_conf_d_purge_list: >-
-      {{ __multipath_conf_d_dir_files.files | d([])
+      {{ (__multipath_conf_d_dir_files.files | d([])
                  | map(attribute='path') | map('basename') | list
                  | difference(multipath_conf_d | d([], true)
-                              | map(attribute='name') | list) }}
-  when: multipath_conf_d_purge | bool
+                              | map(attribute='name') | list))
+         if multipath_conf_d_purge | bool else [] }}
 
 - name: Get the multipath conf.d files that this run may purge
   ansible.builtin.stat:

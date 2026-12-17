@@ -328,7 +328,9 @@ argument_specs:
               dictionary of keyword and value, like O(multipath_defaults).
               The section sets device attributes that apply to all
               devices, see the multipath.conf(5) man page. Values must be
-              strings, numbers or booleans.
+              strings, numbers or booleans. C(user_friendly_names) here
+              overrides O(multipath_user_friendly_names) for every device
+              without an alias.
           content:
             type: str
             description: >-
@@ -351,11 +353,14 @@ argument_specs:
           name, including files the role did not write. Files that other
           tools or administrators placed in the directory are lost, so
           set this only when the entries in O(multipath_conf_d) describe
-          the whole directory. The removal runs before the configuration
-          check, and when multipath reports errors in the configuration
-          the run is about to activate, the purged files are restored
-          with their previous content, owner, group and mode. The role
-          reports each removed file.
+          the whole directory. A file that an entry with C(state)
+          V(absent) names is removed as C(state) V(absent) describes, not
+          by the purge, so a foreign file with such a name is still
+          refused. The removal runs before the configuration check, and
+          when multipath reports errors in the configuration the run is
+          about to activate, the purged files are restored with their
+          previous content, owner, group and mode. The role reports each
+          removed file.
 
 
       multipath_initramfs_update:
@@ -492,10 +497,14 @@ argument_specs:
                     fast_io_fail_tmo: 5
                   overrides:
                     no_path_retry: 12
-                - name: 15-new-keyword.conf
+                - name: 15-explanations.conf
+                  # raw text is the only way to add comments, and it is
+                  # checked by multipath -t like any other configuration
                   content: |
+                    # faster failover for the database LUNs, see ticket
+                    # 1234
                     defaults {
-                        new_keyword_from_a_future_release value
+                        fast_io_fail_tmo 5
                     }
                 - name: 20-remove-obsolete.conf
                   state: absent

@@ -25,25 +25,39 @@ __multipath_fingerprint: "system_role:multipath"
 # - "%s line %d, parsing failed: %s", "invalid keyword in the %s section",
 #   "invalid value for %s", "missing/invalid argument count" and
 #   "error parsing uid_attrs" (which has no space after the comma) from
-#   the keyword handlers in libmultipath/dict.c.  The handlers also log
-#   benign messages with the same "line %d," prefix - "duplicate keyword",
-#   "value for %s too %s, capping at", "cannot contain a slash. Ignoring",
-#   "support for %s removed" and deprecation warnings - which must NOT
-#   match, so the alternatives enumerate the error prefixes instead of the
-#   generic "line %d, " tail.
+#   the keyword handlers in libmultipath/dict.c of multipath-tools 0.9
+#   and later.  The handlers also log benign messages with the same
+#   "line %d," prefix - "duplicate keyword", "value for %s too %s, capping
+#   at", "cannot contain a slash. Ignoring", "support for %s removed" and
+#   deprecation warnings - which must NOT match, so the alternatives
+#   enumerate the error prefixes instead of the generic "line %d, " tail.
+# - the older handler messages of multipath-tools 0.8.4 and 0.8.7, as
+#   shipped by RHEL 8 and 9: "multipath.conf +%d, parsing failed: %s"
+#   from the parser, "%s: invalid value for %s" (with the name of the C
+#   function instead of the file and line), "option '%s' missing value",
+#   "illegal value for find_multipaths" and the bare
+#   "error parsing uid_attrs"
 # - "missing '{' on line %d of %s" and "missing '}' at end of %s"
 # - "invalid keyword '%s' on line %d of %s", "unmatched '%s' at line %d
 #   of %s", "missing value for option '%s' on line %d of %s" and similar
-#   messages from the parser in libmpathutil/parser.c, which name the file
-#   the error was found in, also for the conf.d files.  The parser's
-#   benign "ignoring extra data starting with '%s' on line %d of %s" does
-#   not match the enumerated prefixes either.
+#   messages from the parser, which name the file the error was found in,
+#   also for the conf.d files.  The parser's benign "ignoring extra data
+#   starting with '%s' on line %d of %s" does not match the enumerated
+#   prefixes either.
 __multipath_conf_error_regex: >-
   line [0-9]+, (parsing failed|invalid keyword|invalid value for|missing
-  argument|invalid argument)|line [0-9]+,error parsing|missing '[{}]'|invalid
-  keyword '.+' on line|unmatched '.+' at line|parsing error starting
-  with|missing value for option '.+' on line|missing closing quotes on
-  line|expecting '\{' on line|can't parse (option|value) on line
+  argument|invalid argument)|\+[0-9]+, parsing failed|invalid value
+  for|option '.+' missing value|illegal value for|error parsing
+  uid_attrs|missing '[{}]'|invalid keyword '.+' on line|unmatched '.+'
+  at line|parsing error starting with|missing value for option '.+' on
+  line|missing closing quotes on line|expecting '\{' on line|can't
+  parse (option|value) on line
+# the log prefix multipath puts on every stderr message: a monotonic
+# timestamp like "118.568629 | " on multipath-tools 0.8.7 and later, or a
+# wall-clock timestamp like "Dec 05 11:22:33 | " on 0.8.4 (RHEL 8);
+# stripped before error messages are compared or reported
+__multipath_conf_log_prefix_regex: '^(?:[0-9.]+|[A-Z][a-z]{2} [0-9]{2} [0-9:]{8}) \| '
+
 # Assisted by Claude Code using model(s) Claude Opus 5.5
 # whether the role checks the number of active paths of each multipath
 # device, because multipath_min_active_paths or a min_active_paths in

@@ -70,9 +70,9 @@
 | - - **settings** *dictionary*                                   | Other `multipath` keywords, as a dictionary of keyword and value, for example `{no_path_retry: queue}`. Values must be strings, numbers or booleans. **Default:** `{}` |
 | - - **wwid** *string / required*                                | WWID of the multipath device, as shown by `multipath -ll`. |
 | - **name** *string / required*                                  | File name; must end in `.conf` and may contain only letters, digits and the characters `_`, `+`, `-` and `.` before the suffix, without whitespace, slashes or a leading dot. |
-| - **overrides** *dictionary*                                    | Keywords for an `overrides` section in the file, as a dictionary of keyword and value, like **`multipath_defaults`**. The section sets device attributes that apply to all devices, see the multipath.conf(5) man page. Values must be strings, numbers or booleans. |
+| - **overrides** *dictionary*                                    | Keywords for an `overrides` section in the file, as a dictionary of keyword and value, like **`multipath_defaults`**. The section sets device attributes that apply to all devices, see the multipath.conf(5) man page. Values must be strings, numbers or booleans. `user_friendly_names` here overrides **`multipath_user_friendly_names`** for every device without an alias. |
 | - **state** *string*                                            | Whether the file should exist. When `absent`, the role removes it, and the entry must not set any other option. **Choices:** `"present"` (default), `"absent"` |
-| **multipath_conf_d_purge** *boolean*                            | When `true`, remove every `.conf` file in `/etc/multipath/conf.d` that **`multipath_conf_d`** does not name, including files the role did not write. Files that other tools or administrators placed in the directory are lost, so set this only when the entries in **`multipath_conf_d`** describe the whole directory. The removal runs before the configuration check, and when multipath reports errors in the configuration the run is about to activate, the purged files are restored with their previous content, owner, group and mode. The role reports each removed file. **Choices:** `false` (default), `true` |
+| **multipath_conf_d_purge** *boolean*                            | When `true`, remove every `.conf` file in `/etc/multipath/conf.d` that **`multipath_conf_d`** does not name, including files the role did not write. Files that other tools or administrators placed in the directory are lost, so set this only when the entries in **`multipath_conf_d`** describe the whole directory. A file that an entry with `state` `absent` names is removed as `state` `absent` describes, not by the purge, so a foreign file with such a name is still refused. The removal runs before the configuration check, and when multipath reports errors in the configuration the run is about to activate, the purged files are restored with their previous content, owner, group and mode. The role reports each removed file. **Choices:** `false` (default), `true` |
 | **multipath_defaults** *dictionary*                             | Other keywords for the `defaults` section, as a dictionary of keyword and value, for example `{polling_interval: 10, no_path_retry: fail}`. Values must be strings, numbers or booleans; booleans are written as `yes` and `no`. Use **`multipath_user_friendly_names`** and **`multipath_find_multipaths`** for those two keywords. **Default:** `{}` |
 | **multipath_devices** *list / elements=dictionary*              | Entries for the `devices` section, which set the attributes of a storage array model. They override the multipath built-in settings for arrays with the same vendor and product. **Default:** `[]` |
 | - **product** *string / required*                               | Regular expression matched against the device product. |
@@ -195,10 +195,14 @@
               fast_io_fail_tmo: 5
             overrides:
               no_path_retry: 12
-          - name: 15-new-keyword.conf
+          - name: 15-explanations.conf
+            # raw text is the only way to add comments, and it is
+            # checked by multipath -t like any other configuration
             content: |
+              # faster failover for the database LUNs, see ticket
+              # 1234
               defaults {
-                  new_keyword_from_a_future_release value
+                  fast_io_fail_tmo 5
               }
           - name: 20-remove-obsolete.conf
             state: absent

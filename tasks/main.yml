@@ -32,6 +32,17 @@
 
     - name: Generate and check the multipath configuration
       block:
+        # Reset the registers that the rescue block reads.  Registered
+        # variables and set_fact facts survive between role runs in the
+        # same play, so without this a run that fails before a task
+        # re-registers its result would act on the result of the previous
+        # run, for example restoring a backup file of an older run.
+        - name: Reset the configuration results of previous runs
+          ansible.builtin.set_fact:
+            __multipath_conf_result: {}
+            __multipath_conf_baseline: {}
+            __multipath_conf_check: {}
+
         # multipath -t exits 0 even when the configuration has errors, and
         # errors in the conf.d files never change its exit code at all, so
         # record the errors the configuration already has before this run
@@ -50,6 +61,12 @@
             - __multipath_installed | bool
             - not ansible_check_mode
 
+        # Runs before the main file, so that a failure of the main file
+        # template cannot leave a stale result of an earlier run behind
+        # for the rescue block to act on.
+        - name: Generate the multipath conf.d files
+          ansible.builtin.import_tasks: conf_d.yml
+
         - name: Generate {{ __multipath_conf_path }}
           ansible.builtin.template:
             src: multipath.conf.j2
@@ -59,9 +76,6 @@
             mode: "0644"
             backup: true
           register: __multipath_conf_result
-
-        - name: Generate the multipath conf.d files
-          ansible.builtin.import_tasks: conf_d.yml
 
         # Runs before the check below, so that the check sees the exact
         # configuration the run is about to activate: multipath parses every
@@ -194,29 +208,35 @@
             label: "{{ item.0.name }}"
           when: item.1.stat is defined and not (item.1.stat.exists | d(false))
 
-        # the directory cannot have held any files before this run if this
-        # run created it, so removing it restores the previous state.
+        # the directory did not hold any files before this run if this
+        # run created it, so removing it restores the previous state; the
+        # stat that the precheck made tells created from merely corrected
+        # owner, group or mode, and from a stale result of an earlier run.
         # A handler would not run after this failure.
         - name: Remove the multipath conf.d directory this run created  # noqa: no-handler
           ansible.builtin.file:
             path: "{{ __multipath_conf_d_dir }}"
             state: absent
-          when: (__multipath_conf_d_dir_result | d({})) is changed
+          when:
+            - >-
+              __multipath_conf_d_dir_stat.stat is defined and
+              not (__multipath_conf_d_dir_stat.stat.exists | d(true))
+            - (__multipath_conf_d_dir_result | d({})) is changed
 
         - name: Report the error in the generated configuration
           ansible.builtin.fail:
             msg: "{{ __multipath_conf_fail_msg }}"
           vars:
-            # multipath prefixes each message with a wall-clock timestamp,
-            # which differs between the baseline and the check run, so
-            # strip it before matching and comparing the messages
+            # multipath prefixes each message with a timestamp, which
+            # differs between the baseline and the check run, so strip it
+            # before matching and comparing the messages
             __multipath_conf_baseline_errors: >-
               {{ __multipath_conf_baseline.stderr_lines | d([])
-                 | map('regex_replace', '^[0-9.]+ \| ', '')
+                 | map('regex_replace', __multipath_conf_log_prefix_regex, '')
                  | select('search', __multipath_conf_error_regex) | list }}
             __new_conf_errors: >-
               {{ __multipath_conf_check.stderr_lines | d([])
-                 | map('regex_replace', '^[0-9.]+ \| ', '')
+                 | map('regex_replace', __multipath_conf_log_prefix_regex, '')
                  | select('search', __multipath_conf_error_regex)
                  | reject('in', __multipath_conf_baseline_errors) | list }}
             __multipath_conf_fail_msg: >-
@@ -253,7 +273,7 @@
         # so only the error messages themselves are reported
         __multipath_conf_baseline_errors: >-
           {{ __multipath_conf_baseline.stderr_lines | d([])
-             | map('regex_replace', '^[0-9.]+ \| ', '')
+             | map('regex_replace', __multipath_conf_log_prefix_regex, '')
              | select('search', __multipath_conf_error_regex) | list }}
 
     - name: Ensure multipathd is enabled and started

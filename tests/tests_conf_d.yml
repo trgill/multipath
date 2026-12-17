@@ -315,6 +315,58 @@
             that: not __multipath_changed | bool
             fail_msg: The purge is not idempotent
 
+        # A file named by a state absent entry is not purged; the purge
+        # covers the other unlisted files.
+        - name: Create another foreign conf.d file
+          ansible.builtin.copy:
+            content: |
+              # another foreign file
+            dest: /etc/multipath/conf.d/70-foreign2.conf
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Run the role with the purge and a state absent entry
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d_purge: true
+            multipath_conf_d:
+              - name: "{{ __test_first }}"
+                defaults:
+                  polling_interval: 9
+              - name: 60-gone.conf
+                state: absent
+
+        - name: Verify the run reported a change
+          ansible.builtin.assert:
+            that: __multipath_changed | bool
+            fail_msg: The purge with a state absent entry did not report a change
+
+        - name: Check that 70-foreign2.conf was purged
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/70-foreign2.conf
+          register: __test_foreign2_stat
+
+        - name: Check that 60-gone.conf is absent
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/60-gone.conf
+          register: __test_gone_stat
+
+        - name: Check that the role kept {{ __test_first }}
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d/{{ __test_first }}
+          register: __test_first_purge_stat
+
+        - name: Verify the purge with a state absent entry
+          ansible.builtin.assert:
+            that:
+              - not __test_foreign2_stat.stat.exists
+              - not __test_gone_stat.stat.exists
+              - __test_first_purge_stat.stat.exists
+            fail_msg: >-
+              The purge with a state absent entry removed or kept the
+              wrong files
+
         # Check mode reports the purge without removing anything, also
         # when the empty list means the purge covers the whole directory.
         - name: Run the role with the purge in check mode

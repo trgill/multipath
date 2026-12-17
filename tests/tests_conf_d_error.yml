@@ -285,7 +285,70 @@
               The failed run did not restore the purged file:
               {{ __test_purged_stat.stat.mode }}
 
+        # A run whose main file template fails must not touch the conf.d
+        # files: without resetting the results between runs, the rescue
+        # would act on the results of the previous run and remove the
+        # conf.d directory.  chattr +i makes the main file template fail.
+        - name: Read the conf.d file before the failed run
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/50-purge-test.conf
+          register: __test_before_fail
+
+        - name: Make multipath.conf immutable
+          ansible.builtin.command: chattr +i /etc/multipath.conf
+          changed_when: true
+
+        - name: Run the role while the main file cannot be written
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            __sr_failed_when: false
+            multipath_conf_d:
+              - name: 50-purge-test.conf
+                defaults:
+                  polling_interval: 9
+
+        - name: Check that the conf.d directory survived the failed run
+          ansible.builtin.stat:
+            path: /etc/multipath/conf.d
+          register: __test_dir_after_fail
+
+        - name: Read the conf.d file after the failed run
+          ansible.builtin.slurp:
+            path: /etc/multipath/conf.d/50-purge-test.conf
+          register: __test_after_fail
+
+        - name: Verify the failed run did not touch the conf.d files
+          ansible.builtin.assert:
+            that:
+              - __test_dir_after_fail.stat.exists
+              - __test_after_fail.content == __test_before_fail.content
+            fail_msg: >-
+              The run that failed at the main file template changed the
+              conf.d files
+
+        # the failed template run renames the immutable file to its
+        # timestamped backup, so clear the flag on all of them
+        - name: Make multipath.conf writable again
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              chattr -i /etc/multipath.conf* 2> /dev/null || true
+            executable: /bin/bash
+          changed_when: true
+          tags: tests::cleanup
+
       always:
+        # the failed template run renames the immutable file to its
+        # timestamped backup, so clear the flag on all of them
+        - name: Make multipath.conf writable again
+          ansible.builtin.shell:
+            cmd: |
+              set -euo pipefail
+              chattr -i /etc/multipath.conf* 2> /dev/null || true
+            executable: /bin/bash
+          changed_when: true
+          tags: tests::cleanup
+
         - name: Clean up
           include_tasks: tasks/cleanup.yml
           tags: tests::cleanup

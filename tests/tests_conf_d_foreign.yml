@@ -59,6 +59,19 @@
               {{ __test_name }} was not taken over:
               {{ __test_taken_over.content | b64decode }}
 
+        - name: Run the role again after the takeover
+          include_tasks: tasks/run_role_with_clear_facts.yml
+          vars:
+            multipath_conf_d:
+              - name: "{{ __test_name }}"
+                defaults:
+                  polling_interval: 9
+
+        - name: Verify the takeover is idempotent
+          ansible.builtin.assert:
+            that: not __multipath_changed | bool
+            fail_msg: The second run after the takeover reported a change
+
         - name: Create another foreign conf.d file
           ansible.builtin.copy:
             content: "{{ __test_foreign_file_content }}"
